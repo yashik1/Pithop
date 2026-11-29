@@ -69,6 +69,32 @@ describe('the policy keeps its teeth', () => {
   });
 });
 
+describe('the assistant goes through our own server', () => {
+  // The model provider is never reachable from the page. The API key is
+  // server-side, so a direct call could not authenticate anyway — but the
+  // tempting "fix" when the proxy misbehaves is to allowlist the host and call
+  // it from the client, which would also mean shipping a key to do it.
+  it('does not let the page reach the AI provider', () => {
+    expect(allows('connect-src', 'https://api.groq.com/openai/v1/chat/completions')).toBe(false);
+  });
+
+  it('allowlists no AI host at all', () => {
+    for (const host of [
+      'https://api.groq.com',
+      'https://api.openai.com',
+      'https://api.anthropic.com',
+      'https://generativelanguage.googleapis.com',
+      'https://openrouter.ai',
+    ]) {
+      expect(allows('connect-src', host)).toBe(false);
+    }
+  });
+
+  it('still allows same-origin requests, which is how /api/assistant is reached', () => {
+    expect(sources('connect-src')).toContain("'self'");
+  });
+});
+
 describe('weather goes through our own server', () => {
   // The browser must never call the forecast provider directly. It cannot set
   // the User-Agent they require, their CORS terms are unsettled, and a direct

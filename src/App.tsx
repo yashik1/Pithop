@@ -17,6 +17,14 @@ import { CATEGORIES, CATEGORY_MAP, thingsToDo, type CategoryId } from './lib/cat
 import { anyAffiliate, gasCashbackLink, hotelsLink, ticketLinks } from './lib/affiliates';
 import { ROUTE_GUIDES } from './lib/guides';
 import { fetchWeather, hasWeather } from './api/weather';
+import { hasAssistant } from './api/assistant';
+import Assistant from './components/Assistant';
+import {
+  buildContext,
+  type ActionState,
+  type AssistantAction,
+  type AssistantContext,
+} from './lib/assistant';
 import {
   cellFor,
   hourAt,
@@ -40,6 +48,7 @@ import { getVehicle, setVehicle, VEHICLES, VEHICLE_MAP, type Vehicle } from './l
 import {
   bingoLineCount,
   buildBingoCard,
+  optimizePlan,
   rouletteSpin,
   surprisePlan,
   type BingoSquare,
@@ -157,6 +166,9 @@ function WxLine({
 }
 
 const DETOUR_OPTIONS = [5, 10, 15, 25, 40, 60];
+// Spare-time budgets the planner offers. Shared with the assistant so it
+// cannot propose a budget the Surprise Me control would not accept.
+const SPARE_OPTIONS = [60, 120, 240, 480];
 const VISIT_OPTIONS: Array<{ key: 'visitQuick' | 'visitShort' | 'visit1h' | 'visit2h' | 'visitAny'; max: number }> = [
   { key: 'visitQuick', max: 15 },
   { key: 'visitShort', max: 30 },
@@ -336,6 +348,7 @@ export default function App() {
   const [tempUnit, setTempUnitState] = useState<TempUnit>(getTempUnit);
   const [wx, setWx] = useState<WxGrid>({});
   const [wxOn, setWxOn] = useState(false);
+  const [asstOn, setAsstOn] = useState(false);
   const [lang, setLangState] = useState<Lang>(getLang);
   // Non-car routing needs Geoapify; fall back to car in hobby mode.
   const [vehicle, setVehicleState] = useState<Vehicle>(() => (hasGeoapify() ? getVehicle() : 'car'));
@@ -1183,6 +1196,12 @@ export default function App() {
     void hasWeather().then(setWxOn);
   }, []);
 
+  // The assistant is hidden outright where no API key is configured, rather
+  // than offering a chat box that cannot answer.
+  useEffect(() => {
+    void hasAssistant().then(setAsstOn);
+  }, []);
+
   // The cells this trip needs a forecast for: the corridor the route runs
   // through, plus whichever cells the planned stops and the destination fall
   // in. Stops get their own cell because one can sit a long way off the road,
@@ -1229,6 +1248,166 @@ export default function App() {
     return { hour, verdict: severity(hour, vehicle, avgKmh) };
   }, [itinerary, wx, wxCells, vehicle, route]);
 
+  // --- Trip assistant --------------------------------------------------------
+  // The panel is handed functions rather than values so that both the context
+  // and the validation state are read at the moment each is needed. A question
+  // asked before the traveller changed a filter must still be answered about
+  // the trip as it is when the reply lands.
+
+  const readContext = useCallback((): AssistantContext => {
+    // Planned stops get their arrival from the itinerary, which honours the
+    // chosen departure time and any overnight break. etaOf projects from now,
+    // so it is only a fallback for stops that are not in the plan — and the
+    // context says which is which so the model can hedge.
+    const arrivals = itinerary ? arrivalIndex(itinerary) : new Map<string, Date>();
+    return buildContext({
+      fromText,
+      toText,
+      distanceKm: route?.distanceKm ?? 0,
+      driveMin: route?.durationMin ?? 0,
+      vehicle,
+      units,
+      departAt,
+      arriveAt: itinerary?.arriveAt,
+      plan,
+      filtered,
+      found: stops.length,
+      cats,
+      vibes: personalities,
+      maxDetourMin: maxDetour,
+      maxVisitMin: maxVisit,
+      gemsOnly,
+      scoreOf: (id) => scoreById.get(id),
+      arrivalOf: (id) => arrivals.get(id),
+      estimateOf: etaOf,
+      openAt: (s, at) => hoursStatus(s.hours, at)?.open,
+      isGem: isHiddenGem,
+      clock: clockTime,
+      weather: destWx
+        ? `${kindOf(destWx.hour.sym)} on arrival, ${Math.round(destWx.hour.tempC)}C`
+        : undefined,
+    });
+  }, [
+    itinerary, fromText, toText, route, vehicle, units, departAt, plan, filtered,
+    stops.length, cats, personalities, maxDetour, maxVisit, gemsOnly, scoreById, etaOf, destWx,
+  ]);
+
+  const readActionState = useCallback(
+    (): ActionState => ({
+      known: new Set(stops.map((s) => s.id)),
+      // Only stops that pass the filters have a map marker, so only those can
+      // be focused.
+      visible: new Set(filtered.map((s) => s.id)),
+      planned: planIds,
+      cats,
+      vibes: personalities,
+      maxDetourMin: maxDetour,
+      detourOptions: DETOUR_OPTIONS,
+      budgetOptions: SPARE_OPTIONS,
+    }),
+    [stops, filtered, planIds, cats, personalities, maxDetour],
+  );
+
+  /**
+   * Carry out one action the traveller tapped, returning a function that undoes
+   * it. Nothing here trusts the action's contents: validateActions has already
+   * checked them, and each branch re-reads the state it changes so an undo
+   * restores exactly what was there.
+   */
+  const applyAction = useCallback(
+    (action: AssistantAction): (() => void) | null => {
+      switch (action.kind) {
+        case 'add_stops': {
+          const ids = action.ids.filter((id) => !planIds.has(id));
+          if (ids.length === 0) return null;
+          // An idempotent add, deliberately not togglePlan: that is a toggle,
+          // so it would remove any stop already in the plan.
+          setPlanIds((prev) => {
+            const next = new Set(prev);
+            for (const id of ids) next.add(id);
+            return next;
+          });
+          return () =>
+            setPlanIds((prev) => {
+              const next = new Set(prev);
+              for (const id of ids) next.delete(id);
+              return next;
+            });
+        }
+        case 'remove_stops': {
+          const ids = action.ids.filter((id) => planIds.has(id));
+          if (ids.length === 0) return null;
+          setPlanIds((prev) => {
+            const next = new Set(prev);
+            for (const id of ids) next.delete(id);
+            return next;
+          });
+          return () =>
+            setPlanIds((prev) => {
+              const next = new Set(prev);
+              for (const id of ids) next.add(id);
+              return next;
+            });
+        }
+        case 'focus_stop': {
+          const was = selectedId;
+          setSelectedId(action.id);
+          return () => setSelectedId(was);
+        }
+        case 'set_vibes': {
+          const wasVibes = personalities;
+          const wasCats = cats;
+          // Mirrors togglePersonality: picking a vibe also re-derives the
+          // category filter, or the chips would still describe the old vibe.
+          const union = new Set<CategoryId>();
+          for (const id of action.vibes) {
+            for (const c of PERSONALITIES.find((p) => p.id === id)?.cats ?? []) union.add(c);
+          }
+          setPersonalities(new Set(action.vibes));
+          setCats(union.size ? union : new Set(CATEGORIES.map((c) => c.id)));
+          return () => {
+            setPersonalities(wasVibes);
+            setCats(wasCats);
+          };
+        }
+        case 'show_categories': {
+          const wasVibes = personalities;
+          const wasCats = cats;
+          // Mirrors toggleCat: setting categories directly drops the vibe,
+          // which would otherwise claim to describe a filter it no longer does.
+          setPersonalities(new Set());
+          setCats(new Set(action.categories));
+          return () => {
+            setPersonalities(wasVibes);
+            setCats(wasCats);
+          };
+        }
+        case 'set_detour': {
+          const was = maxDetour;
+          setMaxDetour(action.minutes);
+          return () => setMaxDetour(was);
+        }
+        case 'optimize_plan': {
+          // optimizePlan, not surprisePlan: it is deterministic, it keeps what
+          // is already planned via preferredIds, and it reports why it dropped
+          // a stop — which is what lets the assistant explain the result.
+          const result = optimizePlan(filtered, action.budgetMin, prefs, {
+            preferredIds: planIds,
+            ctx: { eta: etaOf(0) },
+            skipClosed: true,
+          });
+          if (result.planIds.length === 0) return null;
+          const was = planIds;
+          setPlanIds(new Set(result.planIds));
+          return () => setPlanIds(was);
+        }
+      }
+    },
+    [planIds, selectedId, personalities, cats, maxDetour, filtered, prefs, etaOf],
+  );
+
+  const nameOf = useCallback((id: string) => stops.find((s) => s.id === id)?.name, [stops]);
+
   function toggleDayBreak(id: string) {
     setDayBreaks((prev) => {
       const next = new Set(prev);
@@ -1273,7 +1452,7 @@ export default function App() {
     ro.observe(scroller);
     for (const child of Array.from(scroller.children)) ro.observe(child);
     return () => ro.disconnect();
-  }, [route, stops.length, plan.length, routeAlts.length, spareMin, bingoOn, rouletteStop]);
+  }, [route, stops.length, plan.length, routeAlts.length, spareMin, bingoOn, rouletteStop, asstOn]);
 
   // Entrance animation is only for the batch that lands after a search. Without
   // this gate, virtualised rows would fade in as the traveller scrolls, which
@@ -2231,7 +2410,7 @@ export default function App() {
               <div className="surprise">
                 <span className="surprise-label">{t('spareTime')}</span>
                 <div className="surprise-opts" role="group" aria-label={t('spareTime')}>
-                  {[60, 120, 240, 480].map((m) => (
+                  {SPARE_OPTIONS.map((m) => (
                     <button
                       key={m}
                       type="button"
@@ -2323,6 +2502,15 @@ export default function App() {
               </label>
             )}
           </div>
+        )}
+
+        {asstOn && route && stops.length > 0 && (
+          <Assistant
+            readContext={readContext}
+            readActionState={readActionState}
+            apply={applyAction}
+            nameOf={nameOf}
+          />
         )}
 
         {stops.length > 0 && (

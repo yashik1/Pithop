@@ -289,3 +289,35 @@ describe('kindOf', () => {
     expect(kindOf('clearsky')).toBe('clear');
   });
 });
+
+describe('fog coverage is a percentage, not a fraction', () => {
+  // Taken from a live MET response: Montreal, sky symbol "fair", with
+  // fog_area_fraction 0.8. Read as a fraction that is 80% fog, which cannot
+  // happen under a fair sky; read correctly it is 0.8% — effectively none.
+  // The threshold was 0.4, so this raised a fog caution on a clear day, and a
+  // safety hint that fires on a clear day teaches travellers to ignore it.
+  const hour = (fogPct: number, sym = 'fair'): WxHour => ({
+    t: Math.floor(Date.now() / 1000),
+    tempC: 2.7,
+    precipMm: 0,
+    windMs: 3.2,
+    sym,
+    night: false,
+    fogPct,
+  });
+
+  it('does not call a fair sky foggy at 0.8% coverage', () => {
+    const v = severity(hour(0.8), 'car', 100);
+    expect(v.reasons.map((r) => r.code)).not.toContain('fog');
+  });
+
+  it('still flags genuinely foggy conditions', () => {
+    const v = severity(hour(85), 'car', 100);
+    expect(v.reasons.map((r) => r.code)).toContain('fog');
+  });
+
+  it('trusts the symbol even when no coverage figure is given', () => {
+    const v = severity(hour(0, 'fog'), 'car', 100);
+    expect(v.reasons.map((r) => r.code)).toContain('fog');
+  });
+});

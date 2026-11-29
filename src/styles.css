@@ -1966,6 +1966,7 @@ body {
   .go-btn.busy,
   .go-btn.busy::before,
   .live-dot::before,
+  .assistant-dots i,
   .sk {
     animation-duration: 2s !important;
     animation-iteration-count: infinite !important;
@@ -3811,4 +3812,309 @@ body {
 }
 :root[data-theme='dark'] .itin-row.closed .itin-sub {
   color: #fbbf24;
+}
+
+/* ============================================================
+   Trip assistant — the chat panel in the sidebar.
+   Colours are all tokens, so the dark theme needs no rules of
+   its own here. The log is height-capped and scrolls inside
+   itself: letting it grow would shove the virtualised results
+   list down the page every time a reply landed.
+   ============================================================ */
+
+.assistant {
+  margin: 12px 14px 0;
+  padding: 14px 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-1);
+  animation: rise-in 0.3s var(--ease-out) backwards;
+}
+
+/* Closed, it is only an invitation — no card, so it does not compete with the
+   trip summary above it. */
+.assistant-shut {
+  padding: 0;
+  background: none;
+  border: none;
+  box-shadow: none;
+}
+
+.assistant-open {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 14px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: var(--r-lg);
+  background: none;
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s var(--ease-out), color 0.15s var(--ease-out);
+}
+
+.assistant-open:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.assistant-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.assistant-head h2 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.assistant-head-btns {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.assistant-clear,
+.assistant-hide {
+  border: none;
+  background: none;
+  color: var(--ink-3);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 6px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.assistant-clear:hover,
+.assistant-hide:hover {
+  color: var(--ink);
+  background: var(--bg);
+}
+
+.assistant-log {
+  max-height: 320px;
+  overflow-y: auto;
+  /* Stops a flick inside the log from dragging the mobile sheet with it. */
+  overscroll-behavior: contain;
+  margin: 10px 0 0;
+  scrollbar-width: thin;
+}
+
+.assistant-turn + .assistant-turn {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.assistant-q {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.assistant-who {
+  display: inline-block;
+  margin-right: 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.assistant-a {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink);
+  /* The reply is plain text, rendered as text. Paragraph breaks it chose to
+     keep are honoured here rather than by splitting it into elements. */
+  white-space: pre-line;
+}
+
+.assistant-err {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: #d64545;
+}
+
+.assistant-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.assistant-act {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1.5px solid var(--primary);
+  border-radius: 999px;
+  background: none;
+  color: var(--primary);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s var(--ease-out), color 0.15s var(--ease-out);
+}
+
+.assistant-act:hover {
+  background: var(--primary);
+  color: #fff;
+}
+
+.assistant-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 10px 0 12px;
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--ink-3);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.assistant-done button {
+  border: none;
+  background: none;
+  color: var(--primary);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0;
+}
+
+.assistant-wait {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+.assistant-dots {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.assistant-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--primary);
+  animation: assistant-blink 1.2s var(--ease-in-out) infinite;
+}
+
+.assistant-dots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.assistant-dots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes assistant-blink {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+
+.assistant-sugs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.assistant-sugs button {
+  min-height: 32px;
+  padding: 0 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: none;
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.assistant-sugs button:hover:not(:disabled) {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.assistant-ask {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  margin-top: 10px;
+}
+
+.assistant-ask textarea {
+  flex: 1;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 13.5px;
+  color: var(--ink);
+  background: var(--card);
+  resize: vertical;
+}
+
+.assistant-ask textarea:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+}
+
+.assistant-send {
+  min-height: 42px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 10px;
+  background: var(--grad-cta);
+  color: #fff;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: filter 0.15s var(--ease-out);
+}
+
+.assistant-send:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.assistant-send:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.assistant-note {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--ink-3);
 }

@@ -153,6 +153,77 @@ Local storage stays the source of truth the app reads from — that is what keep
 a trip openable offline — and the server copy is a mirror that is folded in on
 sign-in, newest version winning.
 
+## Weather along the route (optional)
+
+Forecasts for the destination and for stops along the way, from
+[MET Norway](https://api.met.no/). Free for commercial use, no account, no
+API key — but it does require one server-side env var:
+
+| Env var | What to put in it |
+| --- | --- |
+| `WEATHER_UA` | A `User-Agent` string identifying this deployment, e.g. `Pithop/1.0 (https://pithop.com)` |
+
+**This is not a key you obtain from anywhere — you write it.** MET's terms
+require every caller to identify itself and give a way to be contacted, and
+they block requests that arrive with no `User-Agent` or with a generic library
+default. The value is sent verbatim as the `User-Agent` header on every
+forecast request, so it should name the application and point at a URL or
+mailbox the operator actually reads. A domain you control is the usual choice;
+prefer a role address like `contact@yourdomain` over a personal one, since it
+is sent to a third party on every request.
+
+A fork **must** change this rather than reuse Pithop's — sending someone
+else's contact details is impersonation, which is why the proxy refuses to
+start without the variable instead of guessing a default.
+
+Without it, `GET /api/weather` returns 503 and the app hides weather entirely,
+the same way it hides the other optional features. Note that this is a
+server-side variable with no `VITE_` prefix: a browser cannot set its own
+`User-Agent`, which is the main reason forecasts go through
+`api/weather.ts` rather than being fetched from the page.
+
+Forecasts are cached on a fixed ~25 km global grid, so travellers passing the
+same stretch of road share cache entries. [Upstash Redis](https://upstash.com/)
+makes that cache shared and persistent via the same optional
+`UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` pair used elsewhere;
+without them it falls back to a per-instance cache, which still works.
+
+## Trip assistant (optional)
+
+A chat panel that answers questions about the trip on screen and proposes
+tappable changes. Set one server-side env var and redeploy:
+
+| Env var | Where to get it |
+| --- | --- |
+| `GROQ_API_KEY` | [console.groq.com](https://console.groq.com/keys) |
+
+Without it the panel does not render at all — `GET /api/assistant` reports
+`configured: false` and the app hides the feature, rather than showing a chat
+box that cannot answer. The name has no `VITE_` prefix on purpose: `VITE_*`
+values are inlined into the public bundle at build time, so an API key must
+never be one.
+
+Two properties are worth knowing before turning it on:
+
+- **It cannot invent places.** The model is given the stops Pithop already
+  found and may only talk about those, by the ids it was given. Suggestions it
+  makes are Pithop's own scoring and planner, explained — not a second opinion
+  from the model's training data.
+- **It cannot act on its own.** Every proposal renders as a button, nothing
+  changes until the traveller taps one, and each applied change can be undone.
+  Proposals are re-validated in the browser against the live trip state, so a
+  stale or invented one is dropped rather than applied.
+
+The model never receives coordinates, the live GPS position, an account, or any
+other saved trip — only stop names, categories, distances along the route and
+clock times. See `buildContext()` in `src/lib/assistant.ts` for exactly what
+crosses the boundary, and `public/privacy.html` for the traveller-facing
+version. Questions and answers are not logged or stored.
+
+Rate limiting is per IP and uses the same optional Upstash Redis credentials as
+community places; without them it falls back to a per-instance counter, which
+is a brake rather than a gate.
+
 ## Affiliate links (optional)
 
 Monetization is env-driven and off by default — each button appears only when
