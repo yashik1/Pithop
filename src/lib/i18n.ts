@@ -236,6 +236,31 @@ const en = {
   tollsMaybe: 'This route may include toll roads',
   noTollsLabel: 'toll-free',
   noTollsTitle: 'Routed to avoid toll roads',
+  // --- Trip assistant (hidden entirely when no API key is configured) -------
+  asstTitle: 'Trip assistant',
+  asstOpen: 'Ask about this trip',
+  asstPlaceholder: 'Ask about your stops, timing or detours',
+  asstAsk: 'Ask',
+  asstThinking: 'Thinking\u2026',
+  asstNote: 'Answers use only your route and the stops Pithop found.',
+  asstClear: 'Clear',
+  asstYou: 'You',
+  asstUndo: 'Undo',
+  asstApplied: 'Applied',
+  asstErrFailed: "Couldn't answer that \u2014 try again in a moment.",
+  asstErrTimeout: 'That took too long \u2014 try a shorter question.',
+  asstErrRateLimited: 'Plenty of questions for now \u2014 try again a little later.',
+  asstSugFood: 'Where should we eat?',
+  asstSugGems: 'Any hidden gems on this route?',
+  asstSugShort: 'What fits in a short break?',
+  asstSugPlan: 'Is my plan realistic?',
+  asstActAdd: 'Add to plan',
+  asstActRemove: 'Remove from plan',
+  asstActFocus: 'Show on map',
+  asstActVibes: 'Switch vibe',
+  asstActCats: 'Change what shows',
+  asstActDetour: 'Allow {n} min detours',
+  asstActOptimize: 'Rebuild my plan',
 };
 
 export type TKey = keyof typeof en;
@@ -312,6 +337,7 @@ const dicts: Partial<Record<Lang, Partial<Record<TKey, string>>>> = {
     signInPrompt: 'Inicia sesión para añadir un lugar — mantiene la comunidad fiable.', continueGoogle: 'Continuar con Google', orSep: 'o', email: 'Correo', password: 'Contraseña', passwordNew: 'Crea una contraseña', signIn: 'Iniciar sesión', createAccount: 'Crear cuenta', newHere: '¿Nuevo? Crea una cuenta', haveAccount: '¿Ya tienes cuenta? Inicia sesión', signedInAs: 'Sesión iniciada como', signOut: 'Cerrar sesión',
     offlineSaved: 'Estás sin conexión — mostrando tu viaje guardado.', thanksAdded: 'Gracias — tu lugar ya es visible para todos los viajeros.', tryLabel: 'Prueba:',
     hintBody: 'Indica desde y hasta dónde conduces. Pithop traza tu ruta y encuentra miradores, atracciones curiosas, naturaleza, historia y comida por el camino.', language: 'Idioma', vehicle: 'Vehículo', veh_car: 'Coche', veh_truck: 'Camión', veh_motorcycle: 'Motocicleta', veh_bike: 'Bicicleta',
+    asstTitle: 'Asistente de viaje', asstOpen: 'Pregunta sobre este viaje', asstPlaceholder: 'Pregunta por tus paradas, horarios o desvíos', asstAsk: 'Preguntar', asstThinking: 'Pensando…', asstNote: 'Las respuestas usan solo tu ruta y las paradas que Pithop encontró.', asstClear: 'Limpiar', asstYou: 'Tú', asstUndo: 'Deshacer', asstApplied: 'Aplicado', asstErrFailed: 'No se pudo responder — inténtalo de nuevo en un momento.', asstErrTimeout: 'Tardó demasiado — prueba con una pregunta más corta.', asstErrRateLimited: 'Suficientes preguntas por ahora — inténtalo un poco más tarde.', asstSugFood: '¿Dónde comemos?', asstSugGems: '¿Hay joyas escondidas en esta ruta?', asstSugShort: '¿Qué cabe en una parada corta?', asstSugPlan: '¿Es realista mi plan?', asstActAdd: 'Añadir al plan', asstActRemove: 'Quitar del plan', asstActFocus: 'Ver en el mapa', asstActVibes: 'Cambiar de ambiente', asstActCats: 'Cambiar qué se muestra', asstActDetour: 'Permitir desvíos de {n} min', asstActOptimize: 'Rehacer mi plan',
   },
   fr: {
     itineraryTab: 'Itinéraire',
@@ -382,6 +408,7 @@ const dicts: Partial<Record<Lang, Partial<Record<TKey, string>>>> = {
     signInPrompt: 'Connectez-vous pour ajouter un lieu — cela garde la communauté fiable.', continueGoogle: 'Continuer avec Google', orSep: 'ou', email: 'E-mail', password: 'Mot de passe', passwordNew: 'Créez un mot de passe', signIn: 'Se connecter', createAccount: 'Créer un compte', newHere: 'Nouveau ? Créez un compte', haveAccount: 'Déjà un compte ? Connectez-vous', signedInAs: 'Connecté en tant que', signOut: 'Se déconnecter',
     offlineSaved: 'Vous êtes hors ligne — affichage de votre voyage enregistré.', thanksAdded: 'Merci — votre lieu est maintenant visible par tous les voyageurs.', tryLabel: 'Essayez :',
     hintBody: 'Indiquez votre départ et votre arrivée. Pithop trace votre itinéraire et trouve points de vue, attractions insolites, nature, histoire et restauration en chemin.', language: 'Langue', vehicle: 'Véhicule', veh_car: 'Voiture', veh_truck: 'Camion', veh_motorcycle: 'Moto', veh_bike: 'Vélo',
+    asstTitle: 'Assistant de voyage', asstOpen: 'Posez une question sur ce trajet', asstPlaceholder: 'Posez une question sur vos arrêts, horaires ou détours', asstAsk: 'Demander', asstThinking: 'Réflexion…', asstNote: "Les réponses n'utilisent que votre itinéraire et les arrêts trouvés par Pithop.", asstClear: 'Effacer', asstYou: 'Vous', asstUndo: 'Annuler', asstApplied: 'Appliqué', asstErrFailed: 'Impossible de répondre — réessayez dans un instant.', asstErrTimeout: 'Cela a pris trop de temps — essayez une question plus courte.', asstErrRateLimited: "Assez de questions pour l'instant — réessayez un peu plus tard.", asstSugFood: 'Où manger ?', asstSugGems: 'Des trésors cachés sur cette route ?', asstSugShort: 'Que faire en une courte pause ?', asstSugPlan: 'Mon plan est-il réaliste ?', asstActAdd: 'Ajouter au plan', asstActRemove: 'Retirer du plan', asstActFocus: 'Voir sur la carte', asstActVibes: "Changer d'ambiance", asstActCats: "Changer l'affichage", asstActDetour: 'Autoriser des détours de {n} min', asstActOptimize: 'Refaire mon plan',
   },
   de: {
     itineraryTab: 'Reiseplan',
@@ -452,6 +479,7 @@ const dicts: Partial<Record<Lang, Partial<Record<TKey, string>>>> = {
     signInPrompt: 'Melde dich an, um einen Ort hinzuzufügen — das hält die Community vertrauenswürdig.', continueGoogle: 'Mit Google fortfahren', orSep: 'oder', email: 'E-Mail', password: 'Passwort', passwordNew: 'Passwort erstellen', signIn: 'Anmelden', createAccount: 'Konto erstellen', newHere: 'Neu hier? Konto erstellen', haveAccount: 'Schon ein Konto? Anmelden', signedInAs: 'Angemeldet als', signOut: 'Abmelden',
     offlineSaved: 'Du bist offline — zeige deine gespeicherte Reise.', thanksAdded: 'Danke — dein Ort ist jetzt für alle Reisenden sichtbar.', tryLabel: 'Probier:',
     hintBody: 'Gib ein, von wo nach wo du fährst. Pithop zeichnet deine Route und findet Aussichtspunkte, kuriose Attraktionen, Natur, Geschichte und Essen am Weg.', language: 'Sprache', vehicle: 'Fahrzeug', veh_car: 'Auto', veh_truck: 'LKW', veh_motorcycle: 'Motorrad', veh_bike: 'Fahrrad',
+    asstTitle: 'Reiseassistent', asstOpen: 'Frag zu dieser Fahrt', asstPlaceholder: 'Frag nach Stopps, Zeiten oder Umwegen', asstAsk: 'Fragen', asstThinking: 'Denkt nach…', asstNote: 'Antworten nutzen nur deine Route und die von Pithop gefundenen Stopps.', asstClear: 'Leeren', asstYou: 'Du', asstUndo: 'Rückgängig', asstApplied: 'Angewendet', asstErrFailed: 'Konnte das nicht beantworten — versuch es gleich noch einmal.', asstErrTimeout: 'Das hat zu lange gedauert — stell eine kürzere Frage.', asstErrRateLimited: 'Genug Fragen für jetzt — versuch es später noch einmal.', asstSugFood: 'Wo sollen wir essen?', asstSugGems: 'Gibt es Geheimtipps auf dieser Route?', asstSugShort: 'Was passt in eine kurze Pause?', asstSugPlan: 'Ist mein Plan realistisch?', asstActAdd: 'Zum Plan hinzufügen', asstActRemove: 'Aus dem Plan entfernen', asstActFocus: 'Auf der Karte zeigen', asstActVibes: 'Stimmung wechseln', asstActCats: 'Anzeige ändern', asstActDetour: 'Umwege bis {n} Min erlauben', asstActOptimize: 'Plan neu erstellen',
   },
   pt: {
     itineraryTab: 'Itinerário',
@@ -522,6 +550,7 @@ const dicts: Partial<Record<Lang, Partial<Record<TKey, string>>>> = {
     signInPrompt: 'Inicie sessão para adicionar um lugar — mantém a comunidade fiável.', continueGoogle: 'Continuar com o Google', orSep: 'ou', email: 'E-mail', password: 'Palavra-passe', passwordNew: 'Crie uma palavra-passe', signIn: 'Entrar', createAccount: 'Criar conta', newHere: 'Novo aqui? Crie uma conta', haveAccount: 'Já tem conta? Entrar', signedInAs: 'Sessão iniciada como', signOut: 'Sair',
     offlineSaved: 'Está offline — a mostrar a sua viagem guardada.', thanksAdded: 'Obrigado — o seu lugar já é visível para todos os viajantes.', tryLabel: 'Experimente:',
     hintBody: 'Indique de onde e para onde vai. O Pithop traça a rota e encontra miradouros, atrações curiosas, natureza, história e comida pelo caminho.', language: 'Idioma', vehicle: 'Veículo', veh_car: 'Carro', veh_truck: 'Camião', veh_motorcycle: 'Motocicleta', veh_bike: 'Bicicleta',
+    asstTitle: 'Assistente de viagem', asstOpen: 'Pergunte sobre esta viagem', asstPlaceholder: 'Pergunte sobre paradas, horários ou desvios', asstAsk: 'Perguntar', asstThinking: 'Pensando…', asstNote: 'As respostas usam apenas a sua rota e as paradas que o Pithop encontrou.', asstClear: 'Limpar', asstYou: 'Você', asstUndo: 'Desfazer', asstApplied: 'Aplicado', asstErrFailed: 'Não foi possível responder — tente de novo num instante.', asstErrTimeout: 'Demorou demais — tente uma pergunta mais curta.', asstErrRateLimited: 'Perguntas suficientes por agora — tente um pouco mais tarde.', asstSugFood: 'Onde vamos comer?', asstSugGems: 'Há joias escondidas nesta rota?', asstSugShort: 'O que cabe numa parada curta?', asstSugPlan: 'O meu plano é realista?', asstActAdd: 'Adicionar ao plano', asstActRemove: 'Remover do plano', asstActFocus: 'Ver no mapa', asstActVibes: 'Mudar de clima', asstActCats: 'Mudar o que aparece', asstActDetour: 'Permitir desvios de {n} min', asstActOptimize: 'Refazer o meu plano',
   },
   it: {
     itineraryTab: 'Itinerario',
@@ -592,6 +621,7 @@ const dicts: Partial<Record<Lang, Partial<Record<TKey, string>>>> = {
     signInPrompt: 'Accedi per aggiungere un luogo — mantiene la community affidabile.', continueGoogle: 'Continua con Google', orSep: 'o', email: 'Email', password: 'Password', passwordNew: 'Crea una password', signIn: 'Accedi', createAccount: 'Crea account', newHere: 'Nuovo? Crea un account', haveAccount: 'Hai un account? Accedi', signedInAs: 'Accesso come', signOut: 'Esci',
     offlineSaved: 'Sei offline — mostro il tuo viaggio salvato.', thanksAdded: 'Grazie — il tuo luogo è ora visibile a tutti i viaggiatori.', tryLabel: 'Prova:',
     hintBody: 'Inserisci da dove a dove guidi. Pithop traccia il percorso e trova punti panoramici, attrazioni curiose, natura, storia e cibo lungo la strada.', language: 'Lingua', vehicle: 'Veicolo', veh_car: 'Auto', veh_truck: 'Camion', veh_motorcycle: 'Moto', veh_bike: 'Bicicletta',
+    asstTitle: 'Assistente di viaggio', asstOpen: 'Fai una domanda su questo viaggio', asstPlaceholder: 'Chiedi di tappe, orari o deviazioni', asstAsk: 'Chiedi', asstThinking: 'Sto pensando…', asstNote: 'Le risposte usano solo il tuo percorso e le tappe trovate da Pithop.', asstClear: 'Cancella', asstYou: 'Tu', asstUndo: 'Annulla', asstApplied: 'Applicato', asstErrFailed: 'Non ho potuto rispondere — riprova tra un attimo.', asstErrTimeout: 'Ci è voluto troppo — prova una domanda più breve.', asstErrRateLimited: "Abbastanza domande per ora — riprova un po' più tardi.", asstSugFood: 'Dove mangiamo?', asstSugGems: 'Ci sono gemme nascoste su questo percorso?', asstSugShort: 'Cosa ci sta in una sosta breve?', asstSugPlan: 'Il mio piano è realistico?', asstActAdd: 'Aggiungi al piano', asstActRemove: 'Togli dal piano', asstActFocus: 'Mostra sulla mappa', asstActVibes: 'Cambia atmosfera', asstActCats: 'Cambia cosa mostrare', asstActDetour: 'Permetti deviazioni di {n} min', asstActOptimize: 'Ricostruisci il piano',
   },
   nl: {
     itineraryTab: 'Reisschema',
@@ -662,6 +692,7 @@ const dicts: Partial<Record<Lang, Partial<Record<TKey, string>>>> = {
     signInPrompt: 'Log in om een plek toe te voegen — zo blijft de community betrouwbaar.', continueGoogle: 'Doorgaan met Google', orSep: 'of', email: 'E-mail', password: 'Wachtwoord', passwordNew: 'Maak een wachtwoord', signIn: 'Inloggen', createAccount: 'Account maken', newHere: 'Nieuw hier? Account maken', haveAccount: 'Al een account? Inloggen', signedInAs: 'Ingelogd als', signOut: 'Uitloggen',
     offlineSaved: 'Je bent offline — je opgeslagen rit wordt getoond.', thanksAdded: 'Bedankt — je plek is nu zichtbaar voor alle reizigers.', tryLabel: 'Probeer:',
     hintBody: 'Vul in van en naar waar je rijdt. Pithop tekent je route en vindt uitzichtpunten, eigenzinnige attracties, natuur, geschiedenis en eten onderweg.', language: 'Taal', vehicle: 'Voertuig', veh_car: 'Auto', veh_truck: 'Vrachtwagen', veh_motorcycle: 'Motor', veh_bike: 'Fiets',
+    asstTitle: 'Reisassistent', asstOpen: 'Vraag iets over deze rit', asstPlaceholder: 'Vraag naar stops, tijden of omwegen', asstAsk: 'Vragen', asstThinking: 'Aan het denken…', asstNote: 'Antwoorden gebruiken alleen je route en de stops die Pithop vond.', asstClear: 'Wissen', asstYou: 'Jij', asstUndo: 'Ongedaan maken', asstApplied: 'Toegepast', asstErrFailed: 'Kon dat niet beantwoorden — probeer het straks opnieuw.', asstErrTimeout: 'Dat duurde te lang — stel een kortere vraag.', asstErrRateLimited: 'Genoeg vragen voor nu — probeer het later nog eens.', asstSugFood: 'Waar gaan we eten?', asstSugGems: 'Zijn er verborgen pareltjes op deze route?', asstSugShort: 'Wat past in een korte pauze?', asstSugPlan: 'Is mijn plan realistisch?', asstActAdd: 'Aan plan toevoegen', asstActRemove: 'Uit plan halen', asstActFocus: 'Op de kaart tonen', asstActVibes: 'Andere sfeer', asstActCats: 'Wijzig wat je ziet', asstActDetour: 'Omwegen tot {n} min toestaan', asstActOptimize: 'Plan opnieuw opbouwen',
   },
   ru: {
     itineraryTab: 'Маршрут по дням',
@@ -732,6 +763,7 @@ const dicts: Partial<Record<Lang, Partial<Record<TKey, string>>>> = {
     signInPrompt: 'Войдите, чтобы добавить место — это делает сообщество надёжным.', continueGoogle: 'Продолжить с Google', orSep: 'или', email: 'Эл. почта', password: 'Пароль', passwordNew: 'Придумайте пароль', signIn: 'Войти', createAccount: 'Создать аккаунт', newHere: 'Впервые? Создайте аккаунт', haveAccount: 'Уже есть аккаунт? Войти', signedInAs: 'Вы вошли как', signOut: 'Выйти',
     offlineSaved: 'Вы офлайн — показываем сохранённую поездку.', thanksAdded: 'Спасибо — ваше место теперь видно всем путешественникам.', tryLabel: 'Попробуйте:',
     hintBody: 'Укажите, откуда и куда едете. Pithop построит маршрут и найдёт смотровые площадки, необычные достопримечательности, природу, историю и еду по пути.', language: 'Язык', vehicle: 'Транспорт', veh_car: 'Автомобиль', veh_truck: 'Грузовик', veh_motorcycle: 'Мотоцикл', veh_bike: 'Велосипед',
+    asstTitle: 'Помощник в поездке', asstOpen: 'Спросите об этой поездке', asstPlaceholder: 'Спросите об остановках, времени или объездах', asstAsk: 'Спросить', asstThinking: 'Думаю…', asstNote: 'Ответы используют только ваш маршрут и найденные Pithop остановки.', asstClear: 'Очистить', asstYou: 'Вы', asstUndo: 'Отменить', asstApplied: 'Применено', asstErrFailed: 'Не удалось ответить — попробуйте ещё раз через минуту.', asstErrTimeout: 'Это заняло слишком много времени — задайте вопрос короче.', asstErrRateLimited: 'Пока вопросов достаточно — попробуйте чуть позже.', asstSugFood: 'Где поесть?', asstSugGems: 'Есть ли скрытые жемчужины на этом маршруте?', asstSugShort: 'Что успеть за короткую остановку?', asstSugPlan: 'Мой план реалистичен?', asstActAdd: 'Добавить в план', asstActRemove: 'Убрать из плана', asstActFocus: 'Показать на карте', asstActVibes: 'Сменить настроение', asstActCats: 'Изменить показ', asstActDetour: 'Разрешить объезды до {n} мин', asstActOptimize: 'Перестроить план',
   },
   uk: {
     itineraryTab: 'Маршрут по днях',
@@ -802,6 +834,7 @@ const dicts: Partial<Record<Lang, Partial<Record<TKey, string>>>> = {
     signInPrompt: 'Увійдіть, щоб додати місце — це робить спільноту надійною.', continueGoogle: 'Продовжити з Google', orSep: 'або', email: 'Ел. пошта', password: 'Пароль', passwordNew: 'Придумайте пароль', signIn: 'Увійти', createAccount: 'Створити акаунт', newHere: 'Уперше? Створіть акаунт', haveAccount: 'Вже є акаунт? Увійти', signedInAs: 'Ви увійшли як', signOut: 'Вийти',
     offlineSaved: 'Ви офлайн — показуємо збережену поїздку.', thanksAdded: 'Дякуємо — ваше місце тепер бачать усі мандрівники.', tryLabel: 'Спробуйте:',
     hintBody: 'Вкажіть, звідки й куди їдете. Pithop побудує маршрут і знайде оглядові точки, незвичні атракції, природу, історію та їжу дорогою.', language: 'Мова', vehicle: 'Транспорт', veh_car: 'Автомобіль', veh_truck: 'Вантажівка', veh_motorcycle: 'Мотоцикл', veh_bike: 'Велосипед',
+    asstTitle: 'Помічник у подорожі', asstOpen: 'Запитайте про цю подорож', asstPlaceholder: "Запитайте про зупинки, час або об'їзди", asstAsk: 'Запитати', asstThinking: 'Думаю…', asstNote: 'Відповіді використовують лише ваш маршрут і знайдені Pithop зупинки.', asstClear: 'Очистити', asstYou: 'Ви', asstUndo: 'Скасувати', asstApplied: 'Застосовано', asstErrFailed: 'Не вдалося відповісти — спробуйте ще раз за хвилину.', asstErrTimeout: 'Це зайняло надто довго — поставте коротше запитання.', asstErrRateLimited: 'Поки запитань достатньо — спробуйте трохи пізніше.', asstSugFood: 'Де поїсти?', asstSugGems: 'Чи є приховані перлини на цьому маршруті?', asstSugShort: 'Що встигнути за коротку зупинку?', asstSugPlan: 'Чи реалістичний мій план?', asstActAdd: 'Додати до плану', asstActRemove: 'Вилучити з плану', asstActFocus: 'Показати на карті', asstActVibes: 'Змінити настрій', asstActCats: 'Змінити показ', asstActDetour: "Дозволити об'їзди до {n} хв", asstActOptimize: 'Перебудувати план',
   },
   pl: {
     itineraryTab: 'Plan dnia po dniu',
@@ -872,6 +905,7 @@ const dicts: Partial<Record<Lang, Partial<Record<TKey, string>>>> = {
     signInPrompt: 'Zaloguj się, aby dodać miejsce — to utrzymuje wiarygodność społeczności.', continueGoogle: 'Kontynuuj z Google', orSep: 'lub', email: 'E-mail', password: 'Hasło', passwordNew: 'Utwórz hasło', signIn: 'Zaloguj się', createAccount: 'Utwórz konto', newHere: 'Nowy? Utwórz konto', haveAccount: 'Masz konto? Zaloguj się', signedInAs: 'Zalogowano jako', signOut: 'Wyloguj',
     offlineSaved: 'Jesteś offline — pokazujemy zapisaną podróż.', thanksAdded: 'Dziękujemy — Twoje miejsce jest teraz widoczne dla wszystkich.', tryLabel: 'Spróbuj:',
     hintBody: 'Podaj skąd i dokąd jedziesz. Pithop wyznaczy trasę i znajdzie punkty widokowe, ciekawe atrakcje, przyrodę, historię i jedzenie po drodze.', language: 'Język', vehicle: 'Pojazd', veh_car: 'Samochód', veh_truck: 'Ciężarówka', veh_motorcycle: 'Motocykl', veh_bike: 'Rower',
+    asstTitle: 'Asystent podróży', asstOpen: 'Zapytaj o tę podróż', asstPlaceholder: 'Zapytaj o przystanki, czas lub objazdy', asstAsk: 'Zapytaj', asstThinking: 'Myślę…', asstNote: 'Odpowiedzi korzystają tylko z Twojej trasy i przystanków znalezionych przez Pithop.', asstClear: 'Wyczyść', asstYou: 'Ty', asstUndo: 'Cofnij', asstApplied: 'Zastosowano', asstErrFailed: 'Nie udało się odpowiedzieć — spróbuj za chwilę.', asstErrTimeout: 'To zajęło za długo — zadaj krótsze pytanie.', asstErrRateLimited: 'Na razie wystarczy pytań — spróbuj trochę później.', asstSugFood: 'Gdzie zjemy?', asstSugGems: 'Są na tej trasie ukryte perełki?', asstSugShort: 'Co zmieści się w krótkiej przerwie?', asstSugPlan: 'Czy mój plan jest realistyczny?', asstActAdd: 'Dodaj do planu', asstActRemove: 'Usuń z planu', asstActFocus: 'Pokaż na mapie', asstActVibes: 'Zmień nastrój', asstActCats: 'Zmień, co widać', asstActDetour: 'Pozwól na objazdy do {n} min', asstActOptimize: 'Przebuduj plan',
   },
   tr: {
     itineraryTab: 'Gezi planı',
@@ -942,6 +976,7 @@ const dicts: Partial<Record<Lang, Partial<Record<TKey, string>>>> = {
     signInPrompt: 'Yer eklemek için giriş yap — bu topluluğu güvenilir tutar.', continueGoogle: 'Google ile devam et', orSep: 'veya', email: 'E-posta', password: 'Şifre', passwordNew: 'Bir şifre oluştur', signIn: 'Giriş yap', createAccount: 'Hesap oluştur', newHere: 'Yeni misin? Hesap oluştur', haveAccount: 'Hesabın var mı? Giriş yap', signedInAs: 'Giriş yapıldı:', signOut: 'Çıkış yap',
     offlineSaved: 'Çevrimdışısın — kayıtlı gezin gösteriliyor.', thanksAdded: 'Teşekkürler — yerin artık tüm gezginlere görünüyor.', tryLabel: 'Deneyin:',
     hintBody: 'Nereden nereye gittiğini gir. Pithop rotanı çizer ve yol boyunca manzara noktaları, ilginç yerler, doğa, tarih ve yemek bulur.', language: 'Dil', vehicle: 'Araç', veh_car: 'Araba', veh_truck: 'Kamyon', veh_motorcycle: 'Motosiklet', veh_bike: 'Bisiklet',
+    asstTitle: 'Yolculuk asistanı', asstOpen: 'Bu yolculuk hakkında sor', asstPlaceholder: 'Duraklar, zamanlama veya sapmalar hakkında sor', asstAsk: 'Sor', asstThinking: 'Düşünüyor…', asstNote: "Yanıtlar yalnızca güzergâhını ve Pithop'un bulduğu durakları kullanır.", asstClear: 'Temizle', asstYou: 'Sen', asstUndo: 'Geri al', asstApplied: 'Uygulandı', asstErrFailed: 'Bunu yanıtlayamadım — birazdan tekrar dene.', asstErrTimeout: 'Bu çok uzun sürdü — daha kısa bir soru dene.', asstErrRateLimited: 'Şimdilik yeterince soru — biraz sonra tekrar dene.', asstSugFood: 'Nerede yiyelim?', asstSugGems: 'Bu güzergâhta gizli cevherler var mı?', asstSugShort: 'Kısa bir molaya ne sığar?', asstSugPlan: 'Planım gerçekçi mi?', asstActAdd: 'Plana ekle', asstActRemove: 'Plandan çıkar', asstActFocus: 'Haritada göster', asstActVibes: 'Havayı değiştir', asstActCats: 'Gösterileni değiştir', asstActDetour: "{n} dk'ya kadar sapmaya izin ver", asstActOptimize: 'Planımı yeniden kur',
   },
   ar: {
     itineraryTab: 'خطة الرحلة',
@@ -1012,6 +1047,7 @@ const dicts: Partial<Record<Lang, Partial<Record<TKey, string>>>> = {
     signInPrompt: 'سجّل الدخول لإضافة مكان — هذا يحافظ على مصداقية المجتمع.', continueGoogle: 'المتابعة عبر Google', orSep: 'أو', email: 'البريد الإلكتروني', password: 'كلمة المرور', passwordNew: 'أنشئ كلمة مرور', signIn: 'تسجيل الدخول', createAccount: 'إنشاء حساب', newHere: 'جديد هنا؟ أنشئ حسابًا', haveAccount: 'لديك حساب؟ سجّل الدخول', signedInAs: 'مسجّل الدخول باسم', signOut: 'تسجيل الخروج',
     offlineSaved: 'أنت غير متصل — عرض رحلتك المحفوظة.', thanksAdded: 'شكرًا — مكانك الآن ظاهر لكل المسافرين.', tryLabel: 'جرّب:',
     hintBody: 'أدخل من أين وإلى أين تقود. يرسم Pithop مسارك ويجد نقاط مشاهدة ومعالم طريفة وطبيعة وتاريخًا وطعامًا على الطريق.', language: 'اللغة', vehicle: 'المركبة', veh_car: 'سيارة', veh_truck: 'شاحنة', veh_motorcycle: 'دراجة نارية', veh_bike: 'دراجة',
+    asstTitle: 'مساعد الرحلة', asstOpen: 'اسأل عن هذه الرحلة', asstPlaceholder: 'اسأل عن المحطات أو التوقيت أو الانحرافات', asstAsk: 'اسأل', asstThinking: 'يفكر…', asstNote: 'تستخدم الإجابات مسارك والمحطات التي وجدها Pithop فقط.', asstClear: 'مسح', asstYou: 'أنت', asstUndo: 'تراجع', asstApplied: 'تم التطبيق', asstErrFailed: 'لم أتمكن من الإجابة — حاول مرة أخرى بعد قليل.', asstErrTimeout: 'استغرق ذلك وقتًا طويلاً — اطرح سؤالاً أقصر.', asstErrRateLimited: 'أسئلة كافية الآن — حاول مرة أخرى لاحقًا.', asstSugFood: 'أين نأكل؟', asstSugGems: 'هل توجد كنوز خفية على هذا المسار؟', asstSugShort: 'ما يمكن فعله في توقف قصير؟', asstSugPlan: 'هل خطتي واقعية؟', asstActAdd: 'أضف إلى الخطة', asstActRemove: 'أزل من الخطة', asstActFocus: 'اعرض على الخريطة', asstActVibes: 'غيّر الأجواء', asstActCats: 'غيّر ما يظهر', asstActDetour: 'اسمح بانحرافات حتى {n} دقيقة', asstActOptimize: 'أعد بناء خطتي',
   },
   hi: {
     itineraryTab: 'दिन-वार योजना',
@@ -1082,6 +1118,7 @@ const dicts: Partial<Record<Lang, Partial<Record<TKey, string>>>> = {
     signInPrompt: 'जगह जोड़ने के लिए साइन इन करें — इससे समुदाय भरोसेमंद रहता है।', continueGoogle: 'Google से जारी रखें', orSep: 'या', email: 'ईमेल', password: 'पासवर्ड', passwordNew: 'पासवर्ड बनाएँ', signIn: 'साइन इन', createAccount: 'खाता बनाएँ', newHere: 'नए हैं? खाता बनाएँ', haveAccount: 'खाता है? साइन इन करें', signedInAs: 'साइन इन:', signOut: 'साइन आउट',
     offlineSaved: 'आप ऑफ़लाइन हैं — आपकी सहेजी यात्रा दिखाई जा रही है।', thanksAdded: 'धन्यवाद — आपकी जगह अब सभी यात्रियों को दिखेगी।', tryLabel: 'आज़माएँ:',
     hintBody: 'बताएँ कहाँ से कहाँ जा रहे हैं। Pithop आपका मार्ग बनाता है और रास्ते में व्यू पॉइंट, अनोखे आकर्षण, प्रकृति, इतिहास और खाना खोजता है।', language: 'भाषा', vehicle: 'वाहन', veh_car: 'कार', veh_truck: 'ट्रक', veh_motorcycle: 'मोटरसाइकिल', veh_bike: 'साइकिल',
+    asstTitle: 'यात्रा सहायक', asstOpen: 'इस यात्रा के बारे में पूछें', asstPlaceholder: 'पड़ावों, समय या चक्कर के बारे में पूछें', asstAsk: 'पूछें', asstThinking: 'सोच रहा है…', asstNote: 'उत्तर केवल आपके रास्ते और Pithop को मिले पड़ावों का उपयोग करते हैं।', asstClear: 'साफ़ करें', asstYou: 'आप', asstUndo: 'पूर्ववत करें', asstApplied: 'लागू किया', asstErrFailed: 'इसका उत्तर नहीं दे सका — थोड़ी देर में फिर कोशिश करें।', asstErrTimeout: 'इसमें बहुत समय लगा — छोटा सवाल पूछें।', asstErrRateLimited: 'अभी बहुत सवाल हो गए — थोड़ी देर बाद कोशिश करें।', asstSugFood: 'हम कहाँ खाएँ?', asstSugGems: 'इस रास्ते पर कोई छुपा रत्न है?', asstSugShort: 'छोटे ब्रेक में क्या हो सकता है?', asstSugPlan: 'क्या मेरी योजना व्यवहारिक है?', asstActAdd: 'योजना में जोड़ें', asstActRemove: 'योजना से हटाएँ', asstActFocus: 'नक़्शे पर दिखाएँ', asstActVibes: 'अंदाज़ बदलें', asstActCats: 'क्या दिखे, बदलें', asstActDetour: '{n} मिनट तक चक्कर की अनुमति दें', asstActOptimize: 'मेरी योजना फिर बनाएँ',
   },
   id: {
     itineraryTab: 'Rencana harian',
@@ -1152,6 +1189,7 @@ const dicts: Partial<Record<Lang, Partial<Record<TKey, string>>>> = {
     signInPrompt: 'Masuk untuk menambah tempat — menjaga komunitas tepercaya.', continueGoogle: 'Lanjutkan dengan Google', orSep: 'atau', email: 'Email', password: 'Kata sandi', passwordNew: 'Buat kata sandi', signIn: 'Masuk', createAccount: 'Buat akun', newHere: 'Baru di sini? Buat akun', haveAccount: 'Sudah punya akun? Masuk', signedInAs: 'Masuk sebagai', signOut: 'Keluar',
     offlineSaved: 'Anda offline — menampilkan perjalanan tersimpan.', thanksAdded: 'Terima kasih — tempat Anda kini terlihat oleh semua pelancong.', tryLabel: 'Coba:',
     hintBody: 'Masukkan dari dan ke mana Anda berkendara. Pithop memetakan rute dan menemukan titik pandang, atraksi unik, alam, sejarah, dan makanan di jalan.', language: 'Bahasa', vehicle: 'Kendaraan', veh_car: 'Mobil', veh_truck: 'Truk', veh_motorcycle: 'Motor', veh_bike: 'Sepeda',
+    asstTitle: 'Asisten perjalanan', asstOpen: 'Tanya tentang perjalanan ini', asstPlaceholder: 'Tanya soal perhentian, waktu, atau jalan memutar', asstAsk: 'Tanya', asstThinking: 'Sedang berpikir…', asstNote: 'Jawaban hanya memakai rute Anda dan perhentian yang ditemukan Pithop.', asstClear: 'Hapus', asstYou: 'Anda', asstUndo: 'Batalkan', asstApplied: 'Diterapkan', asstErrFailed: 'Tidak bisa menjawab itu — coba lagi sebentar.', asstErrTimeout: 'Terlalu lama — coba pertanyaan yang lebih singkat.', asstErrRateLimited: 'Cukup banyak pertanyaan untuk sekarang — coba lagi nanti.', asstSugFood: 'Di mana kita makan?', asstSugGems: 'Ada permata tersembunyi di rute ini?', asstSugShort: 'Apa yang cocok untuk istirahat singkat?', asstSugPlan: 'Apakah rencana saya realistis?', asstActAdd: 'Tambahkan ke rencana', asstActRemove: 'Hapus dari rencana', asstActFocus: 'Tampilkan di peta', asstActVibes: 'Ganti suasana', asstActCats: 'Ubah yang tampil', asstActDetour: 'Izinkan memutar hingga {n} mnt', asstActOptimize: 'Susun ulang rencana saya',
   },
   vi: {
     itineraryTab: 'Lịch trình theo ngày',
@@ -1222,6 +1260,7 @@ const dicts: Partial<Record<Lang, Partial<Record<TKey, string>>>> = {
     signInPrompt: 'Đăng nhập để thêm địa điểm — giúp cộng đồng đáng tin cậy.', continueGoogle: 'Tiếp tục với Google', orSep: 'hoặc', email: 'Email', password: 'Mật khẩu', passwordNew: 'Tạo mật khẩu', signIn: 'Đăng nhập', createAccount: 'Tạo tài khoản', newHere: 'Mới đến? Tạo tài khoản', haveAccount: 'Đã có tài khoản? Đăng nhập', signedInAs: 'Đăng nhập với tên', signOut: 'Đăng xuất',
     offlineSaved: 'Bạn đang ngoại tuyến — hiển thị chuyến đã lưu.', thanksAdded: 'Cảm ơn — địa điểm của bạn giờ hiển thị với mọi du khách.', tryLabel: 'Thử:',
     hintBody: 'Nhập điểm đi và điểm đến. Pithop vẽ lộ trình và tìm điểm ngắm cảnh, điểm tham quan độc đáo, thiên nhiên, lịch sử và ẩm thực trên đường.', language: 'Ngôn ngữ', vehicle: 'Phương tiện', veh_car: 'Ô tô', veh_truck: 'Xe tải', veh_motorcycle: 'Xe máy', veh_bike: 'Xe đạp',
+    asstTitle: 'Trợ lý chuyến đi', asstOpen: 'Hỏi về chuyến đi này', asstPlaceholder: 'Hỏi về điểm dừng, thời gian hoặc đường vòng', asstAsk: 'Hỏi', asstThinking: 'Đang suy nghĩ…', asstNote: 'Câu trả lời chỉ dùng lộ trình của bạn và các điểm dừng Pithop tìm được.', asstClear: 'Xóa', asstYou: 'Bạn', asstUndo: 'Hoàn tác', asstApplied: 'Đã áp dụng', asstErrFailed: 'Không trả lời được — thử lại sau một chút.', asstErrTimeout: 'Mất quá nhiều thời gian — hãy hỏi ngắn hơn.', asstErrRateLimited: 'Đã đủ câu hỏi lúc này — thử lại sau nhé.', asstSugFood: 'Chúng ta ăn ở đâu?', asstSugGems: 'Có điểm đến thú vị nào trên đường này?', asstSugShort: 'Nghỉ ngắn thì làm được gì?', asstSugPlan: 'Kế hoạch của tôi có khả thi không?', asstActAdd: 'Thêm vào kế hoạch', asstActRemove: 'Bỏ khỏi kế hoạch', asstActFocus: 'Xem trên bản đồ', asstActVibes: 'Đổi phong cách', asstActCats: 'Đổi nội dung hiển thị', asstActDetour: 'Cho phép đường vòng đến {n} phút', asstActOptimize: 'Lập lại kế hoạch',
   },
   zh: {
     itineraryTab: '每日行程',
@@ -1292,6 +1331,7 @@ const dicts: Partial<Record<Lang, Partial<Record<TKey, string>>>> = {
     signInPrompt: '登录后可添加地点 — 让社区更可信。', continueGoogle: '使用 Google 继续', orSep: '或', email: '邮箱', password: '密码', passwordNew: '创建密码', signIn: '登录', createAccount: '创建账户', newHere: '新用户？创建账户', haveAccount: '已有账户？登录', signedInAs: '已登录：', signOut: '退出',
     offlineSaved: '你已离线 — 显示已保存的行程。', thanksAdded: '谢谢 — 你的地点现在对所有旅行者可见。', tryLabel: '试试：',
     hintBody: '输入你的出发地和目的地。Pithop 会规划路线，并找出沿途的观景点、有趣景点、自然、历史与美食。', language: '语言', vehicle: '车辆', veh_car: '汽车', veh_truck: '卡车', veh_motorcycle: '摩托车', veh_bike: '自行车',
+    asstTitle: '旅途助手', asstOpen: '询问这趟行程', asstPlaceholder: '问问停靠点、时间或绕路', asstAsk: '提问', asstThinking: '思考中…', asstNote: '回答只使用你的路线和 Pithop 找到的停靠点。', asstClear: '清除', asstYou: '你', asstUndo: '撤销', asstApplied: '已应用', asstErrFailed: '无法回答 — 请稍后再试。', asstErrTimeout: '用时太长 — 换个更短的问题。', asstErrRateLimited: '问题已经不少了 — 请稍后再试。', asstSugFood: '我们去哪儿吃？', asstSugGems: '这条路线上有什么小众好去处？', asstSugShort: '短暂休息能做什么？', asstSugPlan: '我的计划现实吗？', asstActAdd: '加入计划', asstActRemove: '从计划中移除', asstActFocus: '在地图上显示', asstActVibes: '换个风格', asstActCats: '更改显示内容', asstActDetour: '允许 {n} 分钟的绕路', asstActOptimize: '重新生成计划',
   },
   ja: {
     itineraryTab: '日程プラン',
@@ -1362,6 +1402,7 @@ const dicts: Partial<Record<Lang, Partial<Record<TKey, string>>>> = {
     signInPrompt: '場所を追加するにはサインイン — コミュニティの信頼を保ちます。', continueGoogle: 'Google で続行', orSep: 'または', email: 'メール', password: 'パスワード', passwordNew: 'パスワードを作成', signIn: 'サインイン', createAccount: 'アカウント作成', newHere: '初めて？アカウント作成', haveAccount: 'アカウントあり？サインイン', signedInAs: 'サインイン中：', signOut: 'サインアウト',
     offlineSaved: 'オフラインです — 保存した旅行を表示します。', thanksAdded: 'ありがとうございます — あなたの場所がすべての旅行者に表示されます。', tryLabel: 'お試し：',
     hintBody: '出発地と目的地を入力してください。Pithop がルートを描き、途中の展望スポット、ユニークな名所、自然、歴史、グルメを見つけます。', language: '言語', vehicle: '車両', veh_car: '車', veh_truck: 'トラック', veh_motorcycle: 'バイク', veh_bike: '自転車',
+    asstTitle: '旅のアシスタント', asstOpen: 'この旅について質問', asstPlaceholder: '立ち寄り先や時間、寄り道について質問', asstAsk: '質問', asstThinking: '考えています…', asstNote: '回答はあなたのルートと Pithop が見つけた立ち寄り先のみを使います。', asstClear: 'クリア', asstYou: 'あなた', asstUndo: '取り消す', asstApplied: '適用しました', asstErrFailed: '回答できませんでした — 少し後にもう一度お試しください。', asstErrTimeout: '時間がかかりすぎました — もっと短い質問でお試しください。', asstErrRateLimited: '今は質問が多すぎます — 少し後にお試しください。', asstSugFood: 'どこで食べますか？', asstSugGems: 'このルートの隠れた名所はありますか？', asstSugShort: '短い休憩で何ができますか？', asstSugPlan: 'この計画は無理がありませんか？', asstActAdd: '計画に追加', asstActRemove: '計画から削除', asstActFocus: '地図で表示', asstActVibes: '雰囲気を変える', asstActCats: '表示を変える', asstActDetour: '{n} 分までの寄り道を許可', asstActOptimize: '計画を作り直す',
   },
   ko: {
     itineraryTab: '일자별 일정',
@@ -1432,6 +1473,7 @@ const dicts: Partial<Record<Lang, Partial<Record<TKey, string>>>> = {
     signInPrompt: '장소를 추가하려면 로그인 — 커뮤니티 신뢰를 유지합니다.', continueGoogle: 'Google로 계속', orSep: '또는', email: '이메일', password: '비밀번호', passwordNew: '비밀번호 만들기', signIn: '로그인', createAccount: '계정 만들기', newHere: '처음이세요? 계정 만들기', haveAccount: '계정이 있나요? 로그인', signedInAs: '로그인:', signOut: '로그아웃',
     offlineSaved: '오프라인입니다 — 저장된 여행을 표시합니다.', thanksAdded: '감사합니다 — 장소가 이제 모든 여행자에게 표시됩니다.', tryLabel: '예시:',
     hintBody: '출발지와 도착지를 입력하세요. Pithop가 경로를 그리고 전망 포인트, 독특한 명소, 자연, 역사, 음식을 찾아줍니다.', language: '언어', vehicle: '차량', veh_car: '자동차', veh_truck: '트럭', veh_motorcycle: '오토바이', veh_bike: '자전거',
+    asstTitle: '여행 도우미', asstOpen: '이 여행에 대해 물어보기', asstPlaceholder: '정차지, 시간, 우회에 대해 물어보세요', asstAsk: '질문', asstThinking: '생각 중…', asstNote: '답변은 경로와 Pithop이 찾은 정차지만 사용합니다.', asstClear: '지우기', asstYou: '나', asstUndo: '되돌리기', asstApplied: '적용됨', asstErrFailed: '답할 수 없었어요 — 잠시 후 다시 시도해 주세요.', asstErrTimeout: '너무 오래 걸렸어요 — 더 짧은 질문으로 시도해 주세요.', asstErrRateLimited: '지금은 질문이 많아요 — 잠시 후 다시 시도해 주세요.', asstSugFood: '어디서 먹을까요?', asstSugGems: '이 경로에 숨은 명소가 있나요?', asstSugShort: '짧은 휴식에 뭐가 가능할까요?', asstSugPlan: '제 계획이 현실적인가요?', asstActAdd: '계획에 추가', asstActRemove: '계획에서 제거', asstActFocus: '지도에서 보기', asstActVibes: '분위기 바꾸기', asstActCats: '표시 내용 바꾸기', asstActDetour: '{n}분까지 우회 허용', asstActOptimize: '계획 다시 만들기',
   },
 };
 
