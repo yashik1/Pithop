@@ -54,6 +54,7 @@
   .app:has(.live-hud) .search,
   .app:has(.live-hud) .filters,
   .app:has(.live-hud) .dont-miss,
+  .app:has(.live-hud) .assistant,
   .app:has(.live-hud) .stop-list,
   .app:has(.live-hud) .foot {
     display: none;

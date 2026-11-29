@@ -153,6 +153,42 @@ Local storage stays the source of truth the app reads from — that is what keep
 a trip openable offline — and the server copy is a mirror that is folded in on
 sign-in, newest version winning.
 
+## Trip assistant (optional)
+
+A chat panel that answers questions about the trip on screen and proposes
+tappable changes. Set one server-side env var and redeploy:
+
+| Env var | Where to get it |
+| --- | --- |
+| `GROQ_API_KEY` | [console.groq.com](https://console.groq.com/keys) |
+
+Without it the panel does not render at all — `GET /api/assistant` reports
+`configured: false` and the app hides the feature, rather than showing a chat
+box that cannot answer. The name has no `VITE_` prefix on purpose: `VITE_*`
+values are inlined into the public bundle at build time, so an API key must
+never be one.
+
+Two properties are worth knowing before turning it on:
+
+- **It cannot invent places.** The model is given the stops Pithop already
+  found and may only talk about those, by the ids it was given. Suggestions it
+  makes are Pithop's own scoring and planner, explained — not a second opinion
+  from the model's training data.
+- **It cannot act on its own.** Every proposal renders as a button, nothing
+  changes until the traveller taps one, and each applied change can be undone.
+  Proposals are re-validated in the browser against the live trip state, so a
+  stale or invented one is dropped rather than applied.
+
+The model never receives coordinates, the live GPS position, an account, or any
+other saved trip — only stop names, categories, distances along the route and
+clock times. See `buildContext()` in `src/lib/assistant.ts` for exactly what
+crosses the boundary, and `public/privacy.html` for the traveller-facing
+version. Questions and answers are not logged or stored.
+
+Rate limiting is per IP and uses the same optional Upstash Redis credentials as
+community places; without them it falls back to a per-instance counter, which
+is a brake rather than a gate.
+
 ## Affiliate links (optional)
 
 Monetization is env-driven and off by default — each button appears only when
