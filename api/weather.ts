@@ -16,7 +16,7 @@
 // this is shared by construction.
 
 import { Redis } from '@upstash/redis';
-import { cellCentre, parseMetSeries, type WxHour } from '../src/lib/weather';
+import { cellCentre, parseMetSeries, type WxHour } from '../src/lib/weather.js';
 
 const MET_URL = 'https://api.met.no/weatherapi/locationforecast/2.0/complete';
 const MAX_CELLS = 24;

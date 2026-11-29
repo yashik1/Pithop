@@ -20,8 +20,8 @@
 // instruction can achieve is an action that validateActions() then throws away.
 
 import type { Stop } from '../types';
-import { CATEGORIES, type CategoryId } from './categories';
-import { PERSONALITIES, type PersonalityId, type Verdict } from './score';
+import { CATEGORIES, type CategoryId } from './categories.js';
+import { PERSONALITIES, type PersonalityId, type Verdict } from './score.js';
 
 /** Longest question accepted, in characters. Keeps prompt size and cost flat. */
 export const MAX_QUESTION = 300;

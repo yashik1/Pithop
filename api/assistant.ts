@@ -16,7 +16,7 @@
 // actually has, because only the browser knows it. See validateActions().
 
 import { Redis } from '@upstash/redis';
-import { MAX_QUESTION, REPLY_SCHEMA, SYSTEM_PROMPT } from '../src/lib/assistant';
+import { MAX_QUESTION, REPLY_SCHEMA, SYSTEM_PROMPT } from '../src/lib/assistant.js';
 
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const MODEL = 'openai/gpt-oss-120b';

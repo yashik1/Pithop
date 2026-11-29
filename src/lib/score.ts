@@ -10,7 +10,7 @@
 
 import type { Stop } from '../types';
 import type { CategoryId } from './categories';
-import { hoursStatus } from './hours';
+import { hoursStatus } from './hours.js';
 
 export type PersonalityId =
   | 'scenic' | 'foodie' | 'hidden' | 'nature' | 'history' | 'family' | 'pets'

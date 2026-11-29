@@ -4,7 +4,7 @@
 // "20:00-02:00") and is deliberately conservative: anything it doesn't fully
 // understand yields no status, and the UI falls back to showing the raw text.
 
-import { clockTime } from './format';
+import { clockTime } from './format.js';
 
 const DAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']; // index = JS getDay()
 
