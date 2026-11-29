@@ -105,6 +105,10 @@ export interface WxHour {
   windMs: number;
   /** Absent at many cells and hours — never assume it is there. */
   gustMs?: number;
+  /**
+   * MET's fog_area_fraction, which is a PERCENTAGE despite the name — 0 to
+   * 100, not 0 to 1. Reading it as a fraction makes a clear sky look foggy.
+   */
   fogPct?: number;
   uv?: number;
   /** MET symbol code with any _day/_night suffix stripped. */
@@ -300,6 +304,16 @@ export function feelsLikeC(tempC: number, windMs: number, speedKmh: number, capK
   return 13.12 + 0.6215 * tempC - 11.37 * p + 0.3965 * tempC * p;
 }
 
+/**
+ * Fog coverage, in percent, at which fog is worth mentioning.
+ *
+ * MET report fog_area_fraction on a 0-100 scale. This was compared against
+ * 0.4 as though it were a fraction, so 0.4% coverage raised a fog warning:
+ * live data showed Montreal flagged as foggy under a 'fair' sky at 0.8%. A
+ * safety hint that fires on a clear day teaches travellers to ignore it.
+ */
+const FOG_PCT = 40;
+
 /** How much this hour matters to this traveller. Pure. */
 export function severity(h: WxHour, vehicle: Vehicle, speedKmh: number): WxVerdict {
   const t = T[vehicle];
@@ -327,7 +341,7 @@ export function severity(h: WxHour, vehicle: Vehicle, speedKmh: number): WxVerdi
     else if (h.windMs >= t.wind[0]) add('wind', 'caution');
   }
 
-  if (kindOf(h.sym) === 'fog' || (h.fogPct ?? 0) >= 0.4) add('fog', t.fog);
+  if (kindOf(h.sym) === 'fog' || (h.fogPct ?? 0) >= FOG_PCT) add('fog', t.fog);
   if (isThunder(h.sym)) add('thunder', t.thunder);
 
   if (t.cold && t.exposed) {
