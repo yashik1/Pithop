@@ -102,14 +102,31 @@ export default async function handler(req: any, res: any) {
   // The one thing that must be configured. A fork sending Pithop's contact
   // details would be impersonating us, and one sending a generic string gets
   // blocked by MET — so refuse rather than guess.
-  const ua = process.env.WEATHER_UA;
-  if (!ua) {
-    res.status(503).json({ error: 'weather not configured' });
+  // Trimmed, because a value pasted into a dashboard often arrives with a
+  // trailing newline. Untrimmed it is still truthy, so the check below would
+  // pass and MET would reject the malformed header instead — a far more
+  // confusing failure than simply being unconfigured.
+  const raw = process.env.WEATHER_UA;
+  const ua = typeof raw === 'string' ? raw.trim() : '';
+
+  if (req.method === 'GET') {
+    // The availability probe answers 200 either way, matching
+    // api/assistant.ts. `needs` names the variable and says whether it is
+    // absent or merely blank, so an operator can tell a misspelled key from an
+    // empty value without reading the source. Both are names and states, not
+    // values — and the User-Agent this holds is public regardless, since it is
+    // sent in plain text to MET on every forecast request.
+    const configured = ua.length > 0;
+    res.status(200).json(
+      configured
+        ? { ok: true, configured: true }
+        : { ok: false, configured: false, needs: 'WEATHER_UA', detail: raw === undefined ? 'missing' : 'blank' },
+    );
     return;
   }
 
-  if (req.method === 'GET') {
-    res.status(200).json({ ok: true }); // availability probe
+  if (!ua) {
+    res.status(503).json({ error: 'weather not configured' });
     return;
   }
 
