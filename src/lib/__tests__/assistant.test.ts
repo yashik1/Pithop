@@ -352,6 +352,13 @@ describe('the prompt and schema describe the same assistant', () => {
     for (const c of CATEGORIES) expect(SYSTEM_PROMPT).toContain(c.id);
   });
 
+  // A live run produced "I've added Kingston City Hall ... to your itinerary"
+  // when it had only proposed a button. The traveller reads a change that has
+  // not happened, which is worse than an unhelpful answer.
+  it('tells the model to describe actions as offers, not completed changes', () => {
+    expect(SYSTEM_PROMPT).toMatch(/never as something you have done/i);
+  });
+
   it('tells the model it has no coordinates and must not invent places', () => {
     expect(SYSTEM_PROMPT).toMatch(/[Nn]ever invent a place/);
     expect(SYSTEM_PROMPT).toMatch(/no coordinates/);

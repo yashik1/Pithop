@@ -432,6 +432,7 @@ export const SYSTEM_PROMPT = [
   '',
   'ACTIONS.',
   'Offer actions only when they clearly follow from the question. Zero actions is a good answer to a question that just asked for information. Each action becomes a button the traveller taps; nothing happens unless they do.',
+  "Describe an action as something on offer, never as something you have done. Nothing changes until the traveller taps the button, so write \"I can add Rosie's Diner\" or \"tap below to add it\" — never \"I've added it\" or \"it's now in your plan\". Claiming a change that has not happened is the one thing that would make the assistant untrustworthy.",
   '- add_stops: put stops in the plan. `ids` = stop ids. Only stops not already planned.',
   '- remove_stops: take stops out of the plan. `ids` = stop ids that are currently planned.',
   '- focus_stop: pan the map to one stop. `ids` = a single stop id.',
