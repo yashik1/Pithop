@@ -129,7 +129,14 @@ describe('crawler-facing files', () => {
 // themselves, so a guide added later is covered the day it lands.
 // ---------------------------------------------------------------------------
 
-const guides = Object.entries(pages).filter(([path]) => path.startsWith('guides/'));
+// guides/index.html is the hub: a collection page listing the others. It has
+// no Article to date and no Q&A to mirror, so the per-guide assertions below
+// would be checking it for things it should not have. It gets its own block at
+// the end of this file instead.
+const HUB = 'guides/index.html';
+const guides = Object.entries(pages).filter(
+  ([path]) => path.startsWith('guides/') && path !== HUB,
+);
 
 /** The JSON-LD nodes on a page, flattened out of @graph. */
 function nodes(src: string): Array<Record<string, any>> {
@@ -232,5 +239,50 @@ describe('route guide content, beyond the markup', () => {
     const a = node(src, 'Article')!;
     expect(a.dateModified >= a.datePublished).toBe(true); // ISO dates sort as strings
     expect(a.dateModified <= new Date().toISOString().slice(0, 10)).toBe(true);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The guides hub. Its job is to make every guide reachable in one hop from the
+// home page, so the thing worth pinning is that it lists all of them.
+// ---------------------------------------------------------------------------
+
+describe('the guides hub', () => {
+  const hub = pages[HUB];
+
+  it('exists', () => {
+    expect(hub, `${HUB} is missing`).toBeTruthy();
+  });
+
+  it('has a title and description search engines show whole', () => {
+    const t = titleOf(hub);
+    expect(t.length).toBeGreaterThanOrEqual(30);
+    expect(t.length).toBeLessThanOrEqual(60);
+    const d = descOf(hub);
+    expect(d.length).toBeGreaterThanOrEqual(70);
+    expect(d.length).toBeLessThanOrEqual(160);
+  });
+
+  it('describes itself as a collection rather than an article', () => {
+    expect(node(hub, 'CollectionPage')).toBeDefined();
+    expect(node(hub, 'Article')).toBeUndefined();
+  });
+
+  // A hub whose ItemList has drifted from the pages it links is worse than no
+  // ItemList: it tells a crawler the set is smaller than it is.
+  it('lists every guide, in markup and in structured data', () => {
+    const list = node(hub, 'ItemList')!;
+    expect(list.itemListElement).toHaveLength(guides.length);
+    for (const [path] of guides) {
+      expect(hub, `${path} is not linked from the hub`).toContain(`href="/${path}"`);
+      expect(
+        list.itemListElement.some((i: Record<string, any>) => i.url === `https://pithop.com/${path}`),
+        `${path} is missing from the hub's ItemList`,
+      ).toBe(true);
+    }
+  });
+
+  it('is offered to search engines', () => {
+    expect(sitemap).toContain('<loc>https://pithop.com/guides/</loc>');
   });
 });

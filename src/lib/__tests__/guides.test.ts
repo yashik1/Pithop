@@ -1,17 +1,31 @@
-// Keeps the three places that know about a route guide in step: the list the
-// app renders, the files on disk, and sitemap.xml. Any one of them drifting is
-// silent — a guide that exists but is unreachable, or a link to a page that is
-// not there — so it is checked rather than remembered.
+// Keeps the places that know about a route guide in step: the list the app
+// renders, the files on disk, sitemap.xml, index.html and the /guides/ hub.
+// Any one of them drifting is silent — a guide that exists but is unreachable,
+// or a link to a page that is not there — so it is checked rather than
+// remembered.
+//
+// The per-page assertions further down matter more than they look. The pages
+// share a generated shell, and a wrong canonical or a missing call to action
+// copied across ten files is both easy to do and invisible in review.
 
 import { describe, expect, it } from 'vitest';
-import { ROUTE_GUIDES } from '../guides';
+import { GUIDES_INDEX, ROUTE_GUIDES, guidesByRegion } from '../guides';
 import sitemap from '../../../public/sitemap.xml?raw';
 import indexHtml from '../../../index.html?raw';
 
-// Served paths of every guide file that actually exists.
-const onDisk = Object.keys(
-  import.meta.glob('../../../public/guides/*.html', { query: '?raw', eager: true }),
-).map((p) => p.replace('../../../public', ''));
+const files = import.meta.glob('../../../public/guides/*.html', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+}) as Record<string, string>;
+
+const served = (p: string) => p.replace('../../../public', '');
+
+/** The hub is a guide index, not a route guide; it is checked separately. */
+const HUB_FILE = '/guides/index.html';
+
+const onDisk = Object.keys(files).map(served).filter((p) => p !== HUB_FILE);
+const hubHtml = files[Object.keys(files).find((p) => served(p) === HUB_FILE)!];
 
 const sitemapPaths = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) =>
   m[1].replace('https://pithop.com', ''),
@@ -49,11 +63,88 @@ describe('route guides', () => {
     }
   });
 
-  it('gives each guide a distinct label and a blurb', () => {
+  it('gives each guide a distinct label, blurb and region', () => {
     const labels = ROUTE_GUIDES.map((g) => g.label);
     expect(new Set(labels).size).toBe(labels.length);
+    const hrefs = ROUTE_GUIDES.map((g) => g.href);
+    expect(new Set(hrefs).size).toBe(hrefs.length);
     for (const g of ROUTE_GUIDES) {
       expect(g.blurb.trim().length, `${g.label} needs a blurb`).toBeGreaterThan(10);
+      expect(g.region.trim().length, `${g.label} needs a region`).toBeGreaterThan(1);
+    }
+  });
+
+  it('groups every guide exactly once', () => {
+    const grouped = guidesByRegion().flatMap((r) => r.guides);
+    expect(grouped).toHaveLength(ROUTE_GUIDES.length);
+    expect(new Set(guidesByRegion().map((r) => r.region)).size).toBe(guidesByRegion().length);
+  });
+});
+
+describe('the guides hub', () => {
+  it('exists and is offered to search engines', () => {
+    expect(hubHtml, 'public/guides/index.html is missing').toBeTruthy();
+    expect(sitemapPaths).toContain(GUIDES_INDEX);
+  });
+
+  // A hub that misses a guide quietly strands it at crawl depth 2, which is
+  // the whole problem the hub was added to solve.
+  it('links to every guide', () => {
+    for (const g of ROUTE_GUIDES) {
+      expect(hubHtml, `${g.href} is missing from the hub`).toContain(`href="${g.href}"`);
+    }
+  });
+
+  it('is reachable from the app and from index.html', () => {
+    expect(indexHtml).toContain(`href="${GUIDES_INDEX}"`);
+  });
+
+  it('sends readers to the planner', () => {
+    expect(hubHtml).toContain('href="/"');
+  });
+});
+
+describe('each guide page', () => {
+  const pages = Object.entries(files)
+    .map(([p, html]) => [served(p), html] as const)
+    .filter(([p]) => p !== HUB_FILE);
+
+  it('declares a canonical URL matching its own path', () => {
+    for (const [path, html] of pages) {
+      expect(html, `${path} has a wrong or missing canonical`).toContain(
+        `<link rel="canonical" href="https://pithop.com${path}">`,
+      );
+    }
+  });
+
+  // The point of a guide is to get the reader into the planner with the route
+  // already filled in. A page without that link is a dead end, and these are
+  // generated, so one missing is one of ten looking identical.
+  it('opens the planner with the trip prefilled', () => {
+    for (const [path, html] of pages) {
+      expect(html, `${path} has no /#trip= deep link`).toMatch(/href="\/#trip=[A-Za-z0-9+/=]+"/);
+    }
+  });
+
+  it('can be found again from the hub and the home page', () => {
+    for (const [path, html] of pages) {
+      expect(html, `${path} does not link back to the hub`).toContain(`href="${GUIDES_INDEX}"`);
+      expect(html, `${path} does not link home`).toContain('href="/"');
+    }
+  });
+
+  it('is indexable and carries a description', () => {
+    for (const [path, html] of pages) {
+      expect(html, `${path} is not indexable`).toContain('content="index,follow');
+      expect(html, `${path} has no meta description`).toMatch(
+        /<meta name="description" content="[^"]{60,}">/,
+      );
+    }
+  });
+
+  it('has a single h1', () => {
+    for (const [path, html] of pages) {
+      expect((html.match(/<h1>/g) ?? []).length, `${path} should have exactly one h1`).toBe(1);
     }
   });
 });
