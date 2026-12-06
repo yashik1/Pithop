@@ -15,7 +15,7 @@ import {
 import type { Stop } from './types';
 import { CATEGORIES, CATEGORY_MAP, thingsToDo, type CategoryId } from './lib/categories';
 import { anyAffiliate, gasCashbackLink, hotelsLink, ticketLinks } from './lib/affiliates';
-import { ROUTE_GUIDES } from './lib/guides';
+import { GUIDES_INDEX, guidesByRegion } from './lib/guides';
 import { fetchWeather, hasWeather } from './api/weather';
 import { hasAssistant } from './api/assistant';
 import Assistant from './components/Assistant';
@@ -2895,18 +2895,26 @@ export default function App() {
             survives the detour — half of visitors are on a phone, where
             navigating away and back is the easy way to lose it.
 
-            English only, because the guides are English pages about Ontario;
-            offering them under a Spanish or Japanese UI would be noise. Lift
-            this condition when the guides are translated. */}
+            English only, because the guides are English pages; offering them
+            under a Spanish or Japanese UI would be noise. Lift this condition
+            when the guides are translated. */}
         {!route && !busy && lang === 'en' && (
           <div className="guides">
-            <h2>🗺️ Popular Ontario routes</h2>
-            {ROUTE_GUIDES.map((g) => (
-              <a key={g.href} className="guide-item" href={g.href} target="_blank" rel="noopener">
-                <span className="guide-name">{g.label} ↗</span>
-                <span className="guide-blurb">{g.blurb}</span>
-              </a>
+            <h2>🗺️ Road trip guides</h2>
+            {guidesByRegion().map(({ region, guides }) => (
+              <div key={region} className="guide-group">
+                <h3 className="guide-region">{region}</h3>
+                {guides.map((g) => (
+                  <a key={g.href} className="guide-item" href={g.href} target="_blank" rel="noopener">
+                    <span className="guide-name">{g.label} ↗</span>
+                    <span className="guide-blurb">{g.blurb}</span>
+                  </a>
+                ))}
+              </div>
             ))}
+            <a className="guide-all" href={GUIDES_INDEX} target="_blank" rel="noopener">
+              See all route guides ↗
+            </a>
           </div>
         )}
         <footer className="foot">

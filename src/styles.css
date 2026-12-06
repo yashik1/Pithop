@@ -4118,3 +4118,32 @@ body {
   line-height: 1.45;
   color: var(--ink-3);
 }
+
+/* Route guides are grouped by region now that the list covers more than
+   Ontario. The group heading is quiet on purpose: it orients, it is not a
+   section title competing with the panel's own. */
+.guide-group + .guide-group {
+  margin-top: 10px;
+}
+
+.guide-region {
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.guide-all {
+  display: inline-block;
+  margin-top: 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--primary);
+  text-decoration: none;
+}
+
+.guide-all:hover {
+  text-decoration: underline;
+}
