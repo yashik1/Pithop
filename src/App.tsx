@@ -15,7 +15,13 @@ import {
 import type { Stop } from './types';
 import { CATEGORIES, CATEGORY_MAP, thingsToDo, type CategoryId } from './lib/categories';
 import { anyAffiliate, gasCashbackLink, hotelsLink, ticketLinks } from './lib/affiliates';
-import { GUIDES_INDEX, guidesByRegion } from './lib/guides';
+import {
+  GUIDES_INDEX,
+  ROUTE_GUIDES,
+  guidesByRegion,
+  guidesNear,
+  localZone,
+} from './lib/guides';
 import { fetchWeather, hasWeather } from './api/weather';
 import { hasAssistant } from './api/assistant';
 import Assistant from './components/Assistant';
@@ -349,6 +355,16 @@ export default function App() {
   const [wx, setWx] = useState<WxGrid>({});
   const [wxOn, setWxOn] = useState(false);
   const [asstOn, setAsstOn] = useState(false);
+
+  // Which route guides to lead with. The time zone is read once: it cannot
+  // change mid-session, it needs no permission prompt and it never leaves the
+  // device — a coarse answer is all that picking a reading order requires.
+  // Showing fewer here costs nothing in search terms, because this list is
+  // rendered by React and no crawler sees it; index.html, the hub page and
+  // sitemap.xml carry every guide regardless of where the reader is.
+  const nearGuides = useMemo(() => guidesNear(localZone()), []);
+  const [allGuides, setAllGuides] = useState(false);
+  const leadWithNearby = nearGuides.length > 0 && !allGuides;
   const [lang, setLangState] = useState<Lang>(getLang);
   // Non-car routing needs Geoapify; fall back to car in hobby mode.
   const [vehicle, setVehicleState] = useState<Vehicle>(() => (hasGeoapify() ? getVehicle() : 'car'));
@@ -2900,21 +2916,39 @@ export default function App() {
             when the guides are translated. */}
         {!route && !busy && lang === 'en' && (
           <div className="guides">
-            <h2>🗺️ Road trip guides</h2>
-            {guidesByRegion().map(({ region, guides }) => (
-              <div key={region} className="guide-group">
-                <h3 className="guide-region">{region}</h3>
-                {guides.map((g) => (
+            <h2>🗺️ {leadWithNearby ? 'Road trips near you' : 'Road trip guides'}</h2>
+            {leadWithNearby ? (
+              <>
+                {nearGuides.map((g) => (
                   <a key={g.href} className="guide-item" href={g.href} target="_blank" rel="noopener">
                     <span className="guide-name">{g.label} ↗</span>
                     <span className="guide-blurb">{g.blurb}</span>
                   </a>
                 ))}
-              </div>
-            ))}
-            <a className="guide-all" href={GUIDES_INDEX} target="_blank" rel="noopener">
-              See all route guides ↗
-            </a>
+                {/* Always offered. Someone in Toronto planning a trip to
+                    Iceland is a traveller, not an edge case. */}
+                <button type="button" className="guide-all" onClick={() => setAllGuides(true)}>
+                  Show all {ROUTE_GUIDES.length} guides
+                </button>
+              </>
+            ) : (
+              <>
+                {guidesByRegion().map(({ region, guides }) => (
+                  <div key={region} className="guide-group">
+                    <h3 className="guide-region">{region}</h3>
+                    {guides.map((g) => (
+                      <a key={g.href} className="guide-item" href={g.href} target="_blank" rel="noopener">
+                        <span className="guide-name">{g.label} ↗</span>
+                        <span className="guide-blurb">{g.blurb}</span>
+                      </a>
+                    ))}
+                  </div>
+                ))}
+                <a className="guide-all" href={GUIDES_INDEX} target="_blank" rel="noopener">
+                  See all route guides ↗
+                </a>
+              </>
+            )}
           </div>
         )}
         <footer className="foot">

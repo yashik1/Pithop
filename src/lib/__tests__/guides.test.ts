@@ -9,7 +9,7 @@
 // copied across ten files is both easy to do and invisible in review.
 
 import { describe, expect, it } from 'vitest';
-import { GUIDES_INDEX, ROUTE_GUIDES, guidesByRegion } from '../guides';
+import { GUIDES_INDEX, ROUTE_GUIDES, guidesByRegion, guidesNear } from '../guides';
 import sitemap from '../../../public/sitemap.xml?raw';
 import indexHtml from '../../../index.html?raw';
 
@@ -145,6 +145,50 @@ describe('each guide page', () => {
   it('has a single h1', () => {
     for (const [path, html] of pages) {
       expect((html.match(/<h1>/g) ?? []).length, `${path} should have exactly one h1`).toBe(1);
+    }
+  });
+});
+
+describe('leading with what is near the traveller', () => {
+  // The app shows nearby guides first, worked out from the browser's time
+  // zone. That is a display order only: every guide stays in index.html, the
+  // hub and the sitemap, which is what crawlers actually read. If this ever
+  // starts gating those, the tests above fail, and they should.
+  it('finds the local guides for a few real time zones', () => {
+    expect(guidesNear('America/Toronto').length).toBeGreaterThan(0);
+    expect(guidesNear('Africa/Johannesburg').map((g) => g.region)).toContain('South Africa');
+    expect(guidesNear('Asia/Tokyo').map((g) => g.label)).toContain('Tokyo → Kyoto');
+    expect(guidesNear('Atlantic/Reykjavik').map((g) => g.region)).toContain('Iceland');
+  });
+
+  // Falling back to "show everything" is the whole safety property: a
+  // traveller somewhere we have no guide for must not get an empty panel.
+  it('reports nothing rather than guessing for places it does not cover', () => {
+    expect(guidesNear('Antarctica/Troll')).toEqual([]);
+    expect(guidesNear('Pacific/Kiritimati')).toEqual([]);
+    expect(guidesNear(null)).toEqual([]);
+    expect(guidesNear('')).toEqual([]);
+  });
+
+  it('gives every guide at least one time zone to be near', () => {
+    for (const g of ROUTE_GUIDES) {
+      expect(g.zones.length, `${g.label} has no zones`).toBeGreaterThan(0);
+      for (const z of g.zones) {
+        expect(z, `${g.label} has a malformed zone: ${z}`).toMatch(/^[A-Za-z_]+\/[A-Za-z_]+$/);
+      }
+    }
+  });
+
+  // A zone naming no guide would quietly show that traveller the full list,
+  // which is correct behaviour but usually means a typo.
+  it('uses only time zones the runtime recognises', () => {
+    for (const g of ROUTE_GUIDES) {
+      for (const z of g.zones) {
+        expect(
+          () => new Intl.DateTimeFormat('en', { timeZone: z }),
+          `${z} is not a time zone this runtime knows`,
+        ).not.toThrow();
+      }
     }
   });
 });
