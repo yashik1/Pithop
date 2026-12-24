@@ -259,10 +259,17 @@ deployed site — no separate native codebase. The manifest ships PNG icons
    name `com.pithop.app`.
 2. On [pwabuilder.com](https://www.pwabuilder.com), enter the production URL
    and download the Android package (`.aab`).
-3. In Play Console → **Test and release → App integrity → App signing**, copy
-   the **SHA-256 certificate fingerprint** and paste it into
-   `public/.well-known/assetlinks.json` (replacing the placeholder), then
-   redeploy. This is what removes the browser bar from the wrapped app.
+3. Digital Asset Links are already configured in
+   `public/.well-known/assetlinks.json`, which is what removes the browser
+   bar and lets the app open `pithop.com` links directly. It carries the
+   fingerprints Play Console generates under **Test and release → App
+   integrity → Deep links**; take them from there rather than copying one by
+   hand, since Play lists every key that matters — the app signing key and
+   the upload key are different certificates and using the wrong one fails
+   verification with no error beyond a line in the console. A test guards
+   the file, because it once shipped with its placeholder still in it and
+   nothing anywhere complained. Changing it means a redeploy, and per Play's
+   own notice, a new app version before installed users see the fix.
 4. Upload the `.aab`, complete the listing (privacy policy:
    `https://pithop.com/privacy.html`), and submit.
 
