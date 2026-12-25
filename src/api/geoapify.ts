@@ -33,6 +33,7 @@ export function geoapifyTileLayer(): { url: string; attribution: string } {
 }
 
 interface GeoFeature {
+  /** Routes only. Places and addresses carry `lat` and `lon` instead. */
   geometry: { type: string; coordinates: any };
   properties: Record<string, any>;
 }
@@ -59,8 +60,7 @@ export async function geoapifySuggest(text: string, signal?: AbortSignal): Promi
   const data = await askMaps('suggest', { text }, signal);
   const picks: PlacePick[] = [];
   for (const f of data.features ?? []) {
-    const label = f.properties.formatted;
-    const [lng, lat] = f.geometry?.coordinates ?? [f.properties.lon, f.properties.lat];
+    const { formatted: label, lat, lon: lng } = f.properties;
     if (!label || lat == null || lng == null) continue;
     picks.push({ label, lat, lng });
   }
@@ -71,7 +71,7 @@ export async function geoapifyGeocode(query: string): Promise<GeocodeResult> {
   const data = await askMaps('geocode', { text: query });
   const f = data.features?.[0];
   if (!f) throw new Error(`Couldn't find "${query}" — try a more specific place name`);
-  const [lng, lat] = f.geometry?.coordinates ?? [f.properties.lon, f.properties.lat];
+  const { lat, lon: lng } = f.properties;
   return { lat, lng, displayName: f.properties.formatted ?? query };
 }
 
@@ -197,8 +197,7 @@ export async function fetchGeoapifyLodging(near: LatLng): Promise<Stop[]> {
   const out: Stop[] = [];
   for (const f of data.features ?? []) {
     const props = f.properties;
-    const lat = props.lat ?? f.geometry?.coordinates?.[1];
-    const lng = props.lon ?? f.geometry?.coordinates?.[0];
+    const { lat, lon: lng } = props;
     const name = props.name != null ? String(props.name) : undefined;
     // An unnamed hotel is not something a traveller can go and find.
     if (!name || lat == null || lng == null) continue;
@@ -271,8 +270,7 @@ export async function fetchGeoapifyRoadside(samples: LatLng[]): Promise<Stop[]> 
     if (byId.has(id)) continue;
     const cat = categorizeGeoapify(props.categories ?? []);
     if (!cat) continue;
-    const lat = props.lat ?? f.geometry?.coordinates?.[1];
-    const lng = props.lon ?? f.geometry?.coordinates?.[0];
+    const { lat, lon: lng } = props;
     if (lat == null || lng == null) continue;
     // Unnamed food places aren't useful stops; rest stops get default names.
     // Coerce to string — rare POIs carry numeric names, which must not crash

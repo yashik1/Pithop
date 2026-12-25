@@ -28,7 +28,17 @@ describe('/api/maps', () => {
     expect(sentTo().origin + sentTo().pathname).toBe('https://api.geoapify.com/v1/geocode/search');
     expect(sentTo().searchParams.get('apiKey')).toBe(KEY);
     expect(JSON.stringify(r)).not.toContain(KEY);
-    expect(r.body.features[0].properties.datasource.raw).toEqual({ cuisine: 'bbq' });
+    expect(r.body.features).toEqual([{ properties: { lat: 30.2, lon: -97.7 } }]);
+  });
+
+  it('keeps what the app reads from a place', async () => {
+    const raw = { cuisine: 'bbq', note: 'x', 'parking:fee': 'no' };
+    answerWith(() => json({ features: [place('1', { lat: 30.123456789, formatted: 'long address', website: 'https://a.test', datasource: { raw } })] }));
+    const r = await call(maps, { body: { op: 'places', points: [austin] } });
+    expect(r.body.features).toEqual([{ properties: {
+      place_id: '1', name: 'Diner', categories: ['catering'], website: 'https://a.test', lat: 30.12346, lon: -97.7,
+      datasource: { raw: { cuisine: 'bbq', 'parking:fee': 'no' } },
+    } }]);
   });
 
   it('gives away neither the key nor the search when Geoapify fails', async () => {

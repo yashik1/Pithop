@@ -82,22 +82,30 @@ const RAW_TAGS = [
   'parking:fee', 'amenity', 'fee',
 ];
 
+// Five decimals is about a metre, and halves the size of a long route.
+const round = (n: number) => Math.round(n * 1e5) / 1e5;
+
 const pick = (from: any, keys: string[]) =>
   Object.fromEntries(keys.filter((k) => from?.[k] != null).map((k) => [k, from[k]]));
 
+function slimAddress(f: any) {
+  const p = f?.properties ?? {};
+  const [lon, lat] = f?.geometry?.coordinates ?? [p.lon, p.lat];
+  return { properties: { ...pick(p, ['formatted']), lat, lon } };
+}
+
 function slimPlace(f: any) {
   const p = f?.properties ?? {};
+  const raw = pick(p.datasource?.raw, RAW_TAGS);
   return {
-    geometry: { type: 'Point', coordinates: f?.geometry?.coordinates ?? [p.lon, p.lat] },
     properties: {
-      ...pick(p, ['formatted', 'place_id', 'name', 'brand', 'lat', 'lon', 'categories', 'website', 'opening_hours']),
-      datasource: { raw: pick(p.datasource?.raw, RAW_TAGS) },
+      ...pick(p, ['place_id', 'name', 'brand', 'categories', 'website', 'opening_hours']),
+      lat: round(p.lat ?? f?.geometry?.coordinates?.[1]),
+      lon: round(p.lon ?? f?.geometry?.coordinates?.[0]),
+      ...(Object.keys(raw).length ? { datasource: { raw } } : {}),
     },
   };
 }
-
-// Five decimals is about a metre, and halves the size of a long route.
-const round = (n: number) => Math.round(n * 1e5) / 1e5;
 
 function slimRoute(f: any) {
   const p = f?.properties ?? {};
@@ -175,7 +183,7 @@ const OPS: Record<string, Op> = {
     parse(b) {
       const q = text(b.text, 3, 200);
       if (!q) return null;
-      const run = async () => (await call('/v1/geocode/autocomplete', { text: q, limit: '6' })).map(slimPlace);
+      const run = async () => (await call('/v1/geocode/autocomplete', { text: q, limit: '6' })).map(slimAddress);
       return { cost: 1, run };
     },
   },
@@ -184,7 +192,7 @@ const OPS: Record<string, Op> = {
     parse(b) {
       const q = text(b.text, 1, 300);
       if (!q) return null;
-      const run = async () => (await call('/v1/geocode/search', { text: q, limit: '1' })).map(slimPlace);
+      const run = async () => (await call('/v1/geocode/search', { text: q, limit: '1' })).map(slimAddress);
       return { cost: 1, run };
     },
   },
