@@ -38,8 +38,8 @@ export const MAX_ANSWER = 1200;
 // than regex literals because U+2028/U+2029 are line terminators to the
 // TypeScript parser, so a literal containing them does not compile.
 const CTRL = '\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f-\\u009f';
-const INVISIBLE = '\\u200b-\\u200f\\u2028\\u2029\\ufeff';
-/** Control, separator and zero-width characters, plus tab and newline. */
+const INVISIBLE = '\\u200b-\\u200f\\u2028-\\u202e\\u2066-\\u2069\\ufeff';
+/** Control, separator, zero-width and text-reordering characters, plus tab and newline. */
 const UNSAFE_INLINE = new RegExp('[' + CTRL + '\\u0009\\u000a' + INVISIBLE + ']', 'g');
 /** The same, but newlines survive so paragraph breaks in prose do too. */
 const UNSAFE_BLOCK = new RegExp('[' + CTRL + INVISIBLE + ']', 'g');
@@ -217,6 +217,98 @@ export function buildContext(input: ContextInput): AssistantContext {
   if (input.departAt) ctx.trip.departs = input.clock(input.departAt);
   if (input.arriveAt) ctx.trip.arrives = input.clock(input.arriveAt);
   if (input.weather) ctx.weather = input.weather;
+  return ctx;
+}
+
+// --- What the server passes on --------------------------------------------------
+
+/** Most planned stops described to the model. Far more than a trip can hold. */
+const MAX_PLAN = 60;
+const VERDICTS: ReadonlySet<string> = new Set(['worth', 'maybe', 'skip']);
+
+const obj = (v: unknown): Record<string, unknown> =>
+  v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+const text = (v: unknown, max: number): string => (typeof v === 'string' ? fenceUserText(v, max) : '');
+const count = (v: unknown, max: number): number =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(0, Math.round(v))) : 0;
+const slug = (v: unknown): string => (typeof v === 'string' && /^[a-z][a-z_]{0,39}$/.test(v) ? v : '');
+
+function sanitizeStop(raw: unknown): ContextStop | null {
+  const s = obj(raw);
+  // "source/id", as every source builds them. One source falls back to using a
+  // place's coordinates as its id, which the commas and dots here rule out.
+  if (typeof s.id !== 'string' || !/^[a-z]+\/[\w-]{1,200}(\/[\w-]{1,80})?$/i.test(s.id)) return null;
+  const name = text(s.name, 80);
+  if (!name || !CATEGORY_IDS.has(s.category as string)) return null;
+  const out: ContextStop = {
+    id: s.id,
+    name,
+    category: s.category as CategoryId,
+    kind: slug(s.kind) || 'place',
+    alongKm: count(s.alongKm, 50_000),
+    detourMin: count(s.detourMin, 10_000),
+    visitMin: count(s.visitMin, 10_000),
+    score: count(s.score, 100),
+    verdict: VERDICTS.has(s.verdict as string) ? (s.verdict as Verdict) : 'maybe',
+  };
+  const arrives = text(s.arrives, 20);
+  if (arrives) {
+    out.arrives = arrives;
+    out.arrivesFrom = s.arrivesFrom === 'itinerary' ? 'itinerary' : 'estimate';
+  }
+  if (typeof s.open === 'boolean') out.open = s.open;
+  if (s.gem === true) out.gem = true;
+  const note = text(s.note, 140);
+  if (note) out.note = note;
+  return out;
+}
+
+const sanitizeStops = (v: unknown, max: number): ContextStop[] =>
+  Array.isArray(v) ? v.slice(0, max).flatMap((s) => sanitizeStop(s) ?? []) : [];
+
+/**
+ * Rebuild the context on the server from the fields buildContext() writes, or
+ * return null when it does not describe a trip.
+ *
+ * A request can be written by hand, so what arrives is not necessarily what
+ * buildContext() made. Copying known fields, rather than checking for unknown
+ * ones, means a coordinate, an account id or an essay for the model to work on
+ * has nowhere to travel: it is simply not copied.
+ */
+export function sanitizeContext(raw: unknown): AssistantContext | null {
+  const c = obj(raw);
+  const trip = obj(c.trip);
+  const filters = obj(c.filters);
+  const from = text(trip.from, 60);
+  const to = text(trip.to, 60);
+  if (!from || !to) return null;
+  const ctx: AssistantContext = {
+    trip: {
+      from,
+      to,
+      distanceKm: count(trip.distanceKm, 50_000),
+      driveMin: count(trip.driveMin, 100_000),
+      vehicle: slug(trip.vehicle) || 'car',
+      units: trip.units === 'mi' ? 'mi' : 'km',
+    },
+    filters: {
+      categories: strings(filters.categories, CATEGORIES.length).filter((v) => CATEGORY_IDS.has(v)) as CategoryId[],
+      vibes: strings(filters.vibes, PERSONALITIES.length).filter((v) => PERSONALITY_IDS.has(v)) as PersonalityId[],
+      maxDetourMin: count(filters.maxDetourMin, 10_000),
+      maxVisitMin: count(filters.maxVisitMin, 10_000),
+      gemsOnly: filters.gemsOnly === true,
+      hidden: count(filters.hidden, 100_000),
+    },
+    plan: sanitizeStops(c.plan, MAX_PLAN),
+    planExtraMin: count(c.planExtraMin, 100_000),
+    nearby: sanitizeStops(c.nearby, MAX_NEARBY),
+  };
+  const departs = text(trip.departs, 20);
+  const arrives = text(trip.arrives, 20);
+  const weather = text(c.weather, 80);
+  if (departs) ctx.trip.departs = departs;
+  if (arrives) ctx.trip.arrives = arrives;
+  if (weather) ctx.weather = weather;
   return ctx;
 }
 

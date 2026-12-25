@@ -45,7 +45,7 @@ import {
   type WxVerdict,
 } from './lib/weather';
 import { getThemeMode, setThemeMode, type ThemeMode } from './lib/theme';
-import { consumeAuthErrorFromUrl, getUser, hasAuth, signOut, subscribe, type AuthUser } from './lib/auth';
+import { consumeAuthErrorFromUrl, hasAuth, signOut, subscribe, type AuthUser } from './lib/auth';
 import { AuthPanel } from './components/AuthPanel';
 import { ItineraryView } from './components/Itinerary';
 import { arrivalIndex, buildItinerary, defaultDeparture } from './lib/itinerary';
@@ -78,6 +78,7 @@ import {
   mergeRemoteTrips,
   saveTripToLibrary,
   setRemoteId,
+  setTripOwner,
   updateSavedTrip,
   type StoredTrip,
   type TripData,
@@ -97,46 +98,11 @@ const PARKING_KEY: Record<'free' | 'paid' | 'none', 'parkFree' | 'parkPaid' | 'p
   none: 'parkNone',
 };
 
-// Decode a shared trip from location.hash (#trip=<base64>). Returns the route
-// endpoints and any intermediate stops (as text) plus the planned stops, or
-// null if there's no valid share. `w` (waypoints) is absent in older links.
-function parseShareHash(): { fromText: string; toText: string; viaTexts: string[]; plan: Stop[] } | null {
-  const m = /[#&]trip=([^&]+)/.exec(location.hash);
-  if (!m) return null;
-  try {
-    const data = JSON.parse(decodeURIComponent(atob(m[1])));
-    if (!data.f || !data.t || !Array.isArray(data.p)) return null;
-    const known = new Set(CATEGORIES.map((c) => c.id));
-    const plan: Stop[] = data.p
-      .filter((p: any) => Number.isFinite(Number(p.a)) && Number.isFinite(Number(p.o)))
-      .map((p: any, i: number) => ({
-      id: `share/${i}`,
-      name: String(p.n ?? 'Stop').slice(0, 120),
-      lat: Number(p.a),
-      lng: Number(p.o),
-      category: (known.has(p.c) ? p.c : 'fun') as CategoryId,
-      kind: p.k ?? 'community',
-      visitMin: Number(p.v) || 30,
-      source: 'community' as const,
-      description: p.d || undefined,
-      parking: p.pk,
-      offRouteKm: 0,
-      alongKm: 0,
-      detourMin: 0,
-    }));
-    const viaTexts: string[] = Array.isArray(data.w)
-      ? data.w.map((v: unknown) => String(v ?? '').slice(0, 200)).filter((v: string) => v.trim()).slice(0, MAX_VIAS)
-      : [];
-    return { fromText: String(data.f), toText: String(data.t), viaTexts, plan };
-  } catch {
-    return null;
-  }
-}
 import { cumulativeKm, haversineKm, projectOntoRoute, sampleAlong, simplify, type LatLng } from './lib/geo';
 import { clockTime, distValue, fmtDist, fmtDur, fmtTemp, type TempUnit, type Units } from './lib/format';
 import { getTempUnit, getUnits, setTempUnit, setUnits } from './lib/units';
 import { MapView, type LivePos } from './MapView';
-import { shareTripUrl } from './lib/export';
+import { MAX_VIAS, parseShareHash, shareTripUrl } from './lib/export';
 import { PlaceInput } from './components/PlaceInput';
 
 // Weather in one line: what it will be doing, and how much that matters to
@@ -192,10 +158,6 @@ const CORRIDOR_KM = 15;
 // interesting finds a few minutes off the highway, not just the roadside ones.
 const DEFAULT_MAX_DETOUR = 25;
 
-// How many intermediate stops a route may carry. Both routers handle far more,
-// but each one adds a leg to geocode and draw, and the search form has to stay
-// usable on a phone.
-const MAX_VIAS = 8;
 
 // One intermediate waypoint in the search form. `pick` holds exact coordinates
 // when the traveller chose an autocomplete suggestion; free-typed text is
@@ -512,8 +474,19 @@ export default function App() {
     if (!hasAuth()) return;
     const authErr = consumeAuthErrorFromUrl();
     if (authErr) setError(`Sign-in failed: ${authErr}`);
-    void getUser().then(setUser);
-    return subscribe(setUser);
+    return subscribe((u) => {
+      setUser(u);
+      const change = setTripOwner(u?.id ?? null);
+      if (change === 'same') return;
+      setSavedTrips(listSavedTrips());
+      if (change !== 'left') return;
+      // Whoever uses this device next should not find the last person's trip on
+      // the screen, or a search of theirs still arriving.
+      searchSeq.current++;
+      resetTrip();
+      if (!u) setNotice('Signed out. Trips saved to your account are hidden on this device until you sign in again.');
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Once somebody is signed in, fold their server-side trips into the local
@@ -533,13 +506,14 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [user]);
+    // The id, not the object: the account is re-announced on every tab focus.
+  }, [user?.id]);
 
   // On startup: an opened share link wins over the auto-saved trip. It carries
   // the endpoints and planned stops; we re-run the search to rebuild the route
   // and full results, then re-apply the shared plan (see the effect below).
   useEffect(() => {
-    const shared = parseShareHash();
+    const shared = parseShareHash(location.hash);
     if (shared) {
       history.replaceState(null, '', location.pathname + location.search); // drop the long hash
       sharedPlanRef.current = shared.plan;

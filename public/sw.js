@@ -4,12 +4,11 @@
 // trip planned online keeps its map imagery when the signal drops. Data APIs
 // are never cached here — the app persists the trip itself in localStorage.
 const CACHE = 'pithop-v5';
-const EXT_CACHE = 'pithop-ext-v1';
+// v2: tiles saved by v1 are stored under addresses that contain an API key.
+const EXT_CACHE = 'pithop-ext-v2';
 const EXT_HOSTS = [
   'tile.openstreetmap.org',
   'tile.openstreetmap.de',
-  'basemaps.cartocdn.com',
-  'maps.geoapify.com',
   'upload.wikimedia.org',
 ];
 const EXT_MAX_ENTRIES = 600;
@@ -36,7 +35,8 @@ self.addEventListener('fetch', (event) => {
   // The network response is returned IMMEDIATELY — the cache write happens in
   // the background (waitUntil), and the LRU trim only occasionally, so tiles
   // never wait on cache bookkeeping (that lag showed up as slow zooms).
-  if (EXT_HOSTS.some((h) => url.hostname === h || url.hostname.endsWith('.' + h))) {
+  const ownTile = url.origin === location.origin && url.pathname === '/api/tile';
+  if (ownTile || EXT_HOSTS.some((h) => url.hostname === h || url.hostname.endsWith('.' + h))) {
     event.respondWith(
       caches
         .open(EXT_CACHE)

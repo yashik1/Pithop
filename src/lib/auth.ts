@@ -21,6 +21,11 @@ export function hasAuth(): boolean {
   return Boolean(URL && ANON);
 }
 
+// Where the SDK keeps the session. This is its own default name, spelled out
+// because storedUser() and signOut() below read the same entry; changing it
+// would sign everybody out.
+const SESSION_KEY = `sb-${/^https?:\/\/([^./]+)/.exec(URL)?.[1] ?? 'local'}-auth-token`;
+
 let clientPromise: Promise<SupabaseClient> | null = null;
 // Exported so other modules (trip sync) share this one client, and with it the
 // signed-in session and its token refresh. A second client would hold its own
@@ -29,7 +34,17 @@ export function getClient(): Promise<SupabaseClient> {
   if (!clientPromise) {
     clientPromise = import('@supabase/supabase-js').then(({ createClient }) =>
       createClient(URL, ANON, {
-        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true,
+          storageKey: SESSION_KEY,
+          // Sign-in comes back as a one-time code that is worthless without the
+          // secret this browser kept, rather than as the session itself in the
+          // URL. It also means a link carrying somebody else's session cannot
+          // sign a visitor into that account without their noticing.
+          flowType: 'pkce',
+        },
       }),
     );
   }
@@ -37,11 +52,14 @@ export function getClient(): Promise<SupabaseClient> {
 }
 
 export interface AuthUser {
+  /** The account's id. Decides whose trips are shown; see tripStore.setTripOwner. */
+  id: string;
   name: string;
 }
 
 // First name + initial from the account's display name, else the email
-// local-part — matches the server's attribution so the UI can preview it.
+// local-part. Only ever shown to the account's owner: what other travellers see
+// is decided by api/community.ts, which never uses the email.
 export function displayName(user: User | null | undefined): string {
   if (!user) return '';
   const full = (user.user_metadata?.full_name as string | undefined)?.trim();
@@ -53,10 +71,19 @@ export function displayName(user: User | null | undefined): string {
   return local ? local.charAt(0).toUpperCase() + local.slice(1) : 'Traveller';
 }
 
-export async function getUser(): Promise<AuthUser | null> {
-  if (!hasAuth()) return null;
-  const { data } = await (await getClient()).auth.getUser();
-  return data.user ? { name: displayName(data.user) } : null;
+const asAuthUser = (u: User): AuthUser => ({ id: u.id, name: displayName(u) });
+
+// The account this browser is signed in to, straight from storage. An access
+// token lasts an hour and renewing it needs a connection, so with no signal the
+// SDK reports "no session" for somebody who never signed out. Believing that
+// would put their saved trips out of reach in the middle of a drive.
+function storedUser(): AuthUser | null {
+  try {
+    const u = JSON.parse(localStorage.getItem(SESSION_KEY) ?? 'null')?.user;
+    return typeof u?.id === 'string' ? asAuthUser(u as User) : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function getAccessToken(): Promise<string | null> {
@@ -102,11 +129,11 @@ function finishPopupSignIn(client: SupabaseClient, popup: Window): Promise<void>
       fn();
     };
     const onMsg = (e: MessageEvent) => {
-      // Identify the message by the exact window we opened (origin-independent
-      // and unforgeable) rather than by origin — the popup may come back on a
-      // different origin than the opener (www vs bare domain, preview vs prod),
-      // which would drop an origin-matched message and strand the sign-in.
-      if (e.source !== popup || (e.data as { type?: string })?.type !== 'pithop-auth') return;
+      // Both the exact window we opened and our own origin: that window has
+      // been to Google and Supabase in between, and either check alone would
+      // let whatever page it happens to be showing answer for them.
+      if (e.source !== popup || e.origin !== window.location.origin) return;
+      if ((e.data as { type?: string })?.type !== 'pithop-auth') return;
       // A message from our popup means success is in flight, so closing it now
       // is expected — stop the "was it closed?" watchdog before it can reject.
       window.clearInterval(closedPoll);
@@ -117,15 +144,9 @@ function finishPopupSignIn(client: SupabaseClient, popup: Window): Promise<void>
       );
       void (async () => {
         try {
-          const access = params.get('access_token');
-          const refresh = params.get('refresh_token');
           const code = params.get('code');
-          if (access && refresh) {
-            const { error } = await client.auth.setSession({ access_token: access, refresh_token: refresh });
-            if (error) throw new Error(error.message);
-          } else if (code) {
-            // PKCE flow variant — exchange works here because the popup and
-            // this window share the same localStorage code verifier.
+          if (code) {
+            // Works here because this window holds the code's secret half.
             const { error } = await client.auth.exchangeCodeForSession(code);
             if (error) throw new Error(error.message);
           } else {
@@ -157,16 +178,20 @@ function finishPopupSignIn(client: SupabaseClient, popup: Window): Promise<void>
 // is our popup. Hand the response back to the opener and close, so the flow
 // finishes without depending on the popup landing on a specific page. Returns
 // true when handled (the caller then skips booting the app in the popup).
+//
+// Only ever to our own origin, for the reason given in public/auth-popup.js.
 export function handleAuthPopupHandoff(): boolean {
   try {
     if (!window.opener || window.opener === window) return false;
-    const hasResponse =
-      /[#&](access_token|error|code)=/.test(location.hash) || /[?&](code|error)=/.test(location.search);
+    const hasResponse = /[#&]error=/.test(location.hash) || /[?&](code|error)=/.test(location.search);
     if (!hasResponse) return false;
-    // Target '*' (not our origin): the opener may be on a different origin
-    // (www vs bare domain, preview vs prod). Delivery still goes only to
-    // window.opener — our own app — and it verifies e.source before trusting it.
-    window.opener.postMessage({ type: 'pithop-auth', hash: location.hash, search: location.search }, '*');
+    // Reading the opener's address throws unless it is Pithop, in which case
+    // the catch below boots the app normally instead of closing the window.
+    if (window.opener.location.origin !== location.origin) return false;
+    window.opener.postMessage(
+      { type: 'pithop-auth', hash: location.hash, search: location.search },
+      location.origin,
+    );
     window.close();
     return true;
   } catch {
@@ -214,12 +239,21 @@ export async function signInWithGoogle(): Promise<void> {
 // hash, so the app can show WHY a sign-in bounced instead of looking like
 // the button "did nothing".
 export function consumeAuthErrorFromUrl(): string | null {
+  // Sign-in never returns a session in the URL (see flowType above), so one
+  // here was put there by somebody else. Drop it before anything can record it.
+  if (/[#&]access_token=/.test(location.hash)) {
+    history.replaceState(null, '', location.pathname + location.search);
+    return null;
+  }
   const m = /[#&]error(?:_code)?=/.test(location.hash)
     ? new URLSearchParams(location.hash.slice(1))
     : null;
   if (!m) return null;
   const description = m.get('error_description') ?? m.get('error') ?? 'Sign-in failed';
-  history.replaceState(null, '', location.pathname + location.search);
+  // The same error is repeated in the query string, so clear that too.
+  const query = new URLSearchParams(location.search);
+  for (const k of ['error', 'error_code', 'error_description']) query.delete(k);
+  history.replaceState(null, '', location.pathname + (String(query) && `?${query}`));
   return description.replace(/\+/g, ' ');
 }
 
@@ -239,19 +273,30 @@ export async function signUpWithEmail(email: string, password: string): Promise<
 
 export async function signOut(): Promise<void> {
   if (!hasAuth()) return;
-  await (await getClient()).auth.signOut();
+  const { auth } = await getClient();
+  await auth.signOut();
+  // Offline with an expired token the SDK gives up and leaves the session where
+  // it is. Somebody handing a device back has to be able to trust the button.
+  if (localStorage.getItem(SESSION_KEY) !== null) {
+    localStorage.removeItem(SESSION_KEY);
+    await auth.signOut({ scope: 'local' });
+  }
 }
 
-// Notify on sign-in/out; returns an unsubscribe function. Loads the client
-// lazily, so the callback fires once it's ready.
+// Notify on sign-in/out, and once at the start with whoever is signed in now;
+// returns an unsubscribe function. null means signed out, never just offline.
+//
+// The first call comes from storage, before this returns. The SDK loads lazily
+// and then, with no signal, spends half a minute retrying before it reports.
 export function subscribe(cb: (user: AuthUser | null) => void): () => void {
   if (!hasAuth()) return () => {};
+  cb(storedUser());
   let cancelled = false;
   let unsub: (() => void) | null = null;
   void getClient().then((client) => {
     if (cancelled) return;
     const { data } = client.auth.onAuthStateChange((_event, session) => {
-      cb(session?.user ? { name: displayName(session.user) } : null);
+      cb(session?.user ? asAuthUser(session.user) : storedUser());
     });
     unsub = () => data.subscription.unsubscribe();
   });

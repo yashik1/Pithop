@@ -1,5 +1,16 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import { mergeRemoteTrips, saveTripToLibrary, listSavedTrips, setRemoteId, type TripData } from '../tripStore';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import {
+  deleteSavedTrip,
+  listSavedTrips,
+  loadCurrentTrip,
+  mergeRemoteTrips,
+  saveCurrentTrip,
+  saveTripToLibrary,
+  setRemoteId,
+  setTripOwner,
+  updateSavedTrip,
+  type TripData,
+} from '../tripStore';
 import type { Stop } from '../../types';
 
 // tripStore talks to localStorage; Vitest's default environment is plain Node,
@@ -12,6 +23,7 @@ beforeEach(() => {
     removeItem: (k: string) => void store.delete(k),
     clear: () => store.clear(),
   };
+  setTripOwner(null);
 });
 
 const aStop = (): Stop => ({
@@ -27,6 +39,8 @@ const trip = (label: string, over: Partial<TripData> = {}): TripData => ({
 });
 
 describe('mergeRemoteTrips', () => {
+  beforeEach(() => void setTripOwner('me')); // syncing only happens signed in
+
   it('adds server trips that this device has never seen', () => {
     const merged = mergeRemoteTrips([{ ...trip('Austin → Dallas'), remoteId: 'r1', savedAt: 1000 }]);
     expect(merged).toHaveLength(1);
@@ -80,6 +94,8 @@ describe('mergeRemoteTrips', () => {
 });
 
 describe('setRemoteId', () => {
+  beforeEach(() => void setTripOwner('me')); // syncing only happens signed in
+
   it('attaches a server id to a locally saved trip', () => {
     saveTripToLibrary(trip('Austin → Dallas'));
     const { id } = listSavedTrips()[0];
@@ -91,5 +107,90 @@ describe('setRemoteId', () => {
     saveTripToLibrary(trip('Austin → Dallas'));
     setRemoteId('nope', 'r-123');
     expect(listSavedTrips()[0].remoteId).toBeUndefined();
+  });
+});
+
+// Two people, one device. Nothing one account saved may show up for the other.
+describe('trips belong to the account that saved them', () => {
+  const labels = () => listSavedTrips().map((t) => t.routeLabel).sort();
+
+  it('hides an account\'s trips after signing out, and from the next account', () => {
+    setTripOwner('ann');
+    saveTripToLibrary(trip('Ann home → Clinic'));
+    setTripOwner(null);
+    expect(labels()).toEqual([]);
+    setTripOwner('bob');
+    expect(labels()).toEqual([]);
+  });
+
+  it('gives them back when that account returns', () => {
+    setTripOwner('ann');
+    saveTripToLibrary(trip('Ann home → Clinic'));
+    setTripOwner('bob');
+    saveTripToLibrary(trip('Bob trip'));
+    mergeRemoteTrips([{ ...trip('Bob on his phone'), remoteId: 'b2', savedAt: 5 }]);
+    expect(labels()).toEqual(['Bob on his phone', 'Bob trip']);
+    setTripOwner('ann');
+    expect(labels()).toEqual(['Ann home → Clinic']);
+  });
+
+  it('does not let one account change or delete the other\'s trip', () => {
+    setTripOwner('ann');
+    saveTripToLibrary(trip('Austin → Dallas', { toText: 'ann' }));
+    const { id } = listSavedTrips()[0];
+    setTripOwner('bob');
+    saveTripToLibrary(trip('Austin → Dallas', { toText: 'bob' })); // same label, separate trip
+    updateSavedTrip(id, trip('Austin → Dallas', { toText: 'overwritten' }));
+    deleteSavedTrip(id);
+    mergeRemoteTrips([{ ...trip('Austin → Dallas', { toText: 'bob server' }), remoteId: 'b1', savedAt: Date.now() + 9e4 }]);
+    setTripOwner('ann');
+    expect(listSavedTrips().map((t) => t.toText)).toEqual(['ann']);
+  });
+
+  it('keeps trips saved with nobody signed in available to everybody', () => {
+    saveTripToLibrary(trip('Family road trip'));
+    setTripOwner('ann');
+    expect(labels()).toEqual(['Family road trip']);
+    setTripOwner(null);
+    expect(labels()).toEqual(['Family road trip']);
+  });
+
+  it('hides trips synced before ownership existed until their account signs in', () => {
+    // Exactly what an earlier version of the app left behind.
+    localStorage.setItem('sidequest-trips-v1', JSON.stringify([
+      { ...trip('Synced long ago'), id: 'old', savedAt: 100, remoteId: 'a1' },
+      { ...trip('Device only'), id: 'dev', savedAt: 90 },
+    ]));
+    expect(labels()).toEqual(['Device only']);
+    setTripOwner('bob');
+    mergeRemoteTrips([{ ...trip('Bob trip'), remoteId: 'b1', savedAt: 50 }]);
+    expect(labels()).toEqual(['Bob trip', 'Device only']);
+    setTripOwner('ann');
+    mergeRemoteTrips([{ ...trip('Synced long ago'), remoteId: 'a1', savedAt: 100 }]);
+    expect(labels()).toEqual(['Device only', 'Synced long ago']);
+    expect(listSavedTrips().find((t) => t.remoteId === 'a1')?.id).toBe('old');
+  });
+
+  it('keeps the trip on screen apart too, and brings one along when signing in', () => {
+    saveCurrentTrip(trip('Planned before signing in'));
+    expect(setTripOwner('ann')).toBe('signed-in');
+    expect(loadCurrentTrip()?.routeLabel).toBe('Planned before signing in');
+    expect(setTripOwner('ann')).toBe('same');
+    expect(setTripOwner(null)).toBe('left');
+    expect(loadCurrentTrip()).toBeNull();
+    expect(setTripOwner('bob')).toBe('signed-in');
+    expect(loadCurrentTrip()).toBeNull();
+    expect(setTripOwner('ann')).toBe('left');
+    expect(loadCurrentTrip()?.routeLabel).toBe('Planned before signing in');
+  });
+
+  it('knows whose trips to show at startup, before the sign-in service answers', async () => {
+    setTripOwner('ann');
+    saveTripToLibrary(trip('Ann trip'));
+    vi.resetModules();
+    const fresh = await import('../tripStore');
+    expect(fresh.listSavedTrips().map((t) => t.routeLabel)).toEqual(['Ann trip']);
+    expect(fresh.setTripOwner(null)).toBe('left');
+    expect(fresh.listSavedTrips()).toEqual([]);
   });
 });

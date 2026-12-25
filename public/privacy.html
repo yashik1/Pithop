@@ -74,11 +74,11 @@
   <body>
     <main>
       <h1>🛣️ Privacy &amp; Data Sources</h1>
-      <p class="updated">Last updated: July 2026</p>
+      <p class="updated">Last updated: December 2026</p>
 
       <p>
         Pithop is a route-planning app that finds interesting stops along a driving route. It is built to know as
-        little about you as possible: <strong>no account, no sign-up, no advertising trackers, no analytics
+        little about you as possible: <strong>no account needed to plan a trip, no advertising trackers, no analytics
         cookies</strong>.
       </p>
 
@@ -100,8 +100,14 @@
       <h2>What stays on your device</h2>
       <p>
         Your last trip and your saved-trips library (routes, stops, and the stops you added to your plan) are stored
-        in your browser's local storage so the app works offline. They never leave your device. To erase them, clear
-        this site's browsing data.
+        in your browser's local storage so the app works offline. Unless you sign in, they never leave your device.
+        To erase them, clear this site's browsing data.
+      </p>
+      <p>
+        <strong>If you are signed in</strong>, trips you save are also stored in your account, so they are there on
+        your other devices. Only your account can read them. Deleting a saved trip deletes that copy too. Signing out
+        hides your account's trips on that device; they stay in the browser's storage, so that unsaved changes are not
+        lost, until you sign in again or clear this site's browsing data.
       </p>
 
       <h2>Community places you share</h2>
@@ -116,9 +122,9 @@
         <strong>Signing in:</strong> when sign-in is enabled, adding a place requires an account (Google or
         email/password), handled by <a href="https://supabase.com/">Supabase Auth</a>. This keeps contributions
         accountable. We store your account's user id (for spam-limiting and moderation) and a short display name —
-        <strong>your first name and last initial</strong> — which is shown publicly as the contributor
-        (“Added by Jane D.”). Your email address is used only for authentication and is never shown to other users
-        or attached to a place. Browsing and reporting never require an account.
+        <strong>your first name and last initial</strong>, or just “Traveller” if your account has no full name —
+        which is shown publicly as the contributor (“Added by Jane D.”). Your email address is used only for authentication and is never shown to other users
+        or attached to a place. Browsing never requires an account; reporting a place does.
       </p>
 
       <h2>Services we rely on</h2>
@@ -130,7 +136,8 @@
         <tr>
           <td>Maps, geocoding, routing, roadside places</td>
           <td>
-            <a href="https://www.geoapify.com/">Geoapify</a> (when configured), otherwise
+            <a href="https://www.geoapify.com/">Geoapify</a> (when configured), fetched by Pithop's own server
+            rather than by your browser, so your IP address is never sent to them; otherwise
             <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> public services (tiles, Nominatim,
             Photon, OSRM demo, Overpass)
           </td>
@@ -177,8 +184,8 @@
           <td><a href="https://upstash.com/">Upstash</a> (stores only the submitted place data described above)</td>
         </tr>
         <tr>
-          <td>Sign-in (to add a place)</td>
-          <td><a href="https://supabase.com/">Supabase Auth</a> (Google / email accounts; used only when enabled)</td>
+          <td>Sign-in and trips saved to an account</td>
+          <td><a href="https://supabase.com/">Supabase</a> (Google / email accounts; used only when enabled)</td>
         </tr>
         <tr>
           <td>Navigation links</td>
