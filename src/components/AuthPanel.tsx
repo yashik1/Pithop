@@ -91,6 +91,7 @@ export function AuthPanel() {
           autoComplete={mode === 'in' ? 'current-password' : 'new-password'}
           placeholder={mode === 'in' ? t('password') : t('passwordNew')}
           value={password}
+          minLength={mode === 'up' ? 8 : undefined}
           onChange={(e) => setPassword(e.target.value)}
         />
         {error && <div className="auth-error">⚠️ {error}</div>}

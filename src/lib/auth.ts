@@ -285,9 +285,12 @@ export async function signOut(): Promise<void> {
 
 // Notify on sign-in/out, and once at the start with whoever is signed in now;
 // returns an unsubscribe function. null means signed out, never just offline.
-// Loads the client lazily, so the callback fires once it's ready.
+//
+// The first call comes from storage, before this returns. The SDK loads lazily
+// and then, with no signal, spends half a minute retrying before it reports.
 export function subscribe(cb: (user: AuthUser | null) => void): () => void {
   if (!hasAuth()) return () => {};
+  cb(storedUser());
   let cancelled = false;
   let unsub: (() => void) | null = null;
   void getClient().then((client) => {

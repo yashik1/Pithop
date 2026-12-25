@@ -28,7 +28,7 @@ The app runs in one of two modes, switched by a single env var:
 
 - **Hobby mode (no key):** free public OSM services. Fine for personal use;
   their usage policies disallow or discourage commercial apps.
-- **Commercial mode (`VITE_GEOAPIFY_API_KEY` set):** [Geoapify](https://www.geoapify.com/)
+- **Commercial mode (`GEOAPIFY_API_KEY` set):** [Geoapify](https://www.geoapify.com/)
   replaces every public server. Open-data based, commercial use allowed with
   attribution, generous free tier (~3,000 credits/day).
 
@@ -89,10 +89,15 @@ open-data, commercial use allowed, one key for everything.
 
 1. Create a free account at [geoapify.com](https://www.geoapify.com/) and make
    a project → API key.
-2. In the Geoapify dashboard, restrict the key to your domain(s) — it ships to
-   the browser, domain restriction is what keeps it yours.
-3. Set it as `VITE_GEOAPIFY_API_KEY` in Vercel (Project → Settings →
-   Environment Variables) and redeploy. No key = hobby mode, automatically.
+2. Set it as `GEOAPIFY_API_KEY` in Vercel (Project → Settings → Environment
+   Variables) and redeploy. No key = hobby mode, automatically.
+
+The key stays on the server: the browser calls `/api/maps` and `/api/tile`, and
+those add it. **Do not name it `VITE_…`** — Vite copies any `VITE_` variable the
+code mentions into the public JavaScript. (The old name `VITE_GEOAPIFY_API_KEY`
+is still read, on the server only, so existing deployments keep working.) Whether
+a key exists is settled at build time, so adding or removing one needs a redeploy.
+Plain `npm run dev` serves no `/api`, so it runs in hobby mode.
 
 ## Community places (optional backend)
 
@@ -101,7 +106,8 @@ with **every user**: tap **📍 Add a place** on the map, drop a pin, name it,
 pick a category and add a note. Shared places appear automatically on any
 route passing within ~12 km, for everyone, and ride along in saved trips
 (so they work offline once found). Moderation is report-based: places
-reported by 3 users are hidden; submissions are rate-limited per IP.
+reported by 3 users are hidden; submissions are rate-limited per account, or
+per IP address where sign-in is off.
 
 Setup: Vercel → **Marketplace → Upstash for Redis** (free tier) → attach to
 the project → redeploy. The two env vars are injected automatically
@@ -111,7 +117,7 @@ work). Without them the endpoint answers 503 and the app hides the feature.
 ### Require sign-in to add a place (optional)
 
 To make submissions accountable, gate **adding** a place behind an account
-(browsing/reporting stay open). Auth is handled by [Supabase](https://supabase.com/)
+(browsing stays open; reporting needs one too, since a few reports hide a place). Auth is handled by [Supabase](https://supabase.com/)
 (free tier) — Google and email/password:
 
 1. Create a Supabase project → **Authentication → Providers**: enable **Email**,
@@ -140,7 +146,11 @@ on one device, exactly as before. Nothing about anonymous use changes.
    `trips` table and its Row Level Security policies. The statements are all
    guarded, so re-running it is safe. *(Already applied to the `Side-quest`
    project.)*
-2. That is the whole setup — it reuses the `VITE_SUPABASE_*` values already
+2. Then run [`002_lockdown.sql`](supabase/migrations/002_lockdown.sql) the same
+   way. It takes away every privilege the app does not use and caps how much one
+   account can store. It ends with queries that show whether it worked, and
+   whether any other table in the project is exposed.
+3. That is the whole setup — it reuses the `VITE_SUPABASE_*` values already
    configured for sign-in. The migration must be applied to **the same Supabase
    project** `VITE_SUPABASE_URL` points at, or sync will silently do nothing.
 
@@ -222,7 +232,8 @@ version. Questions and answers are not logged or stored.
 
 Rate limiting is per IP and uses the same optional Upstash Redis credentials as
 community places; without them it falls back to a per-instance counter, which
-is a brake rather than a gate.
+is a brake rather than a gate. A second limit covers everybody together for the
+day (`ASKS_PER_DAY_TOTAL` in `api/assistant.ts`), which is what bounds the bill.
 
 ## Affiliate links (optional)
 
@@ -244,7 +255,7 @@ contains the full disclosure.
 
 1. [vercel.com/new](https://vercel.com/new) → Import the GitHub repo
    (`yashik1/Side-quest`). Framework preset: **Vite** (auto-detected). Deploy.
-2. Add the `VITE_GEOAPIFY_API_KEY` env var (optional — see above) and redeploy.
+2. Add the `GEOAPIFY_API_KEY` env var (optional — see above) and redeploy.
 
 ## Publishing to the app stores
 
@@ -285,6 +296,24 @@ local storage; an account (Google or email) is needed only to share a
 community place; usage stats are cookieless aggregate counts (Vercel Web
 Analytics). See `public/privacy.html` (linked in the app footer) for the full
 policy, data-source attribution and affiliate disclosure.
+
+## Security
+
+- **Secrets live in Vercel's environment variables, never in the repo or the
+  page.** The build fails if the value of any variable named like a key, token,
+  secret or password turns up in its output. Supabase's anon key is the
+  exception: it is made to be public, and row level security guards the data.
+- **Every endpoint in `api/` goes through `api/_guard.ts`** for rate limits, body
+  parsing and refusing other websites. Limits are shared through Redis, and are
+  counted per instance when Redis is missing or down rather than switched off.
+- **Who can read what is decided in Postgres**, by the policies in
+  `supabase/migrations/`. After changing them, run the checks against a
+  throwaway database (never the real one):
+  `psql -d pithop_test -v ON_ERROR_STOP=1 -f tests/db/policies.sql`
+- **There are no admin pages or routes.** Administration happens in the Vercel,
+  Supabase and Upstash dashboards, so protect those logins with two-factor.
+- `tests/api/` attacks the endpoints with malformed, oversized, forged and
+  repeated requests; it runs with the rest of `npm test`.
 
 ## Further production hardening
 
