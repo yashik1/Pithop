@@ -46,11 +46,13 @@ export async function listRemoteTrips(): Promise<RemoteTrip[]> {
   const uid = await userId();
   if (!uid) return [];
   const supabase = await getClient();
-  // No user_id filter needed — row level security already restricts this to the
-  // caller's own rows. Filtering here too would only be decoration.
+  // Row level security already restricts this, and the writes below, to the
+  // caller's own rows. The filters say it a second time, so that a policy
+  // dropped by accident in the dashboard does not hand out everybody's trips.
   const { data, error } = await supabase
     .from('trips')
     .select('id, route_label, from_text, to_text, data, updated_at')
+    .eq('user_id', uid)
     .order('updated_at', { ascending: false })
     .limit(50);
   if (error || !data) return [];
@@ -84,7 +86,7 @@ export async function upsertRemoteTrip(trip: TripData, remoteId?: string): Promi
     data: trimForUpload(trip) as unknown as Record<string, unknown>,
   };
   const q = remoteId
-    ? supabase.from('trips').update(row).eq('id', remoteId).select('id').maybeSingle()
+    ? supabase.from('trips').update(row).eq('id', remoteId).eq('user_id', uid).select('id').maybeSingle()
     : supabase.from('trips').insert(row).select('id').maybeSingle();
   const { data, error } = await q;
   if (error || !data) return null;
@@ -95,7 +97,7 @@ export async function deleteRemoteTrip(remoteId: string): Promise<void> {
   const uid = await userId();
   if (!uid) return;
   const supabase = await getClient();
-  await supabase.from('trips').delete().eq('id', remoteId);
+  await supabase.from('trips').delete().eq('id', remoteId).eq('user_id', uid);
 }
 
 /**

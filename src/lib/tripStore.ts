@@ -3,6 +3,10 @@
 //  - the auto-saved "current trip" (restored on startup)
 //  - the user's saved-trip library (explicit 💾 Save, load/delete from the
 //    start screen)
+//
+// A device can be shared. Trips made while signed in belong to that account and
+// are only listed while it is the one signed in; trips made with nobody signed
+// in belong to the device. See setTripOwner().
 
 import type { RouteResult } from '../api/route';
 import type { Stop } from '../types';
@@ -37,13 +41,67 @@ export interface StoredTrip extends TripData {
   /** Server id once this trip has been mirrored to Postgres. Absent while it
    *  has only ever existed on this device, or when nobody is signed in. */
   remoteId?: string;
+  /** The account this trip belongs to. Absent for trips that belong to the
+   *  device, i.e. saved with nobody signed in. */
+  owner?: string;
 }
 
 // Legacy key names kept on purpose after the rebrand to Pithop — renaming
 // them would silently wipe existing users' saved trips.
 const CURRENT_KEY = 'sidequest-trip-v1';
 const LIBRARY_KEY = 'sidequest-trips-v1';
+// Who was signed in last, so the right trips show at startup without waiting for
+// the sign-in service, and without needing a connection.
+const OWNER_KEY = 'pithop-trip-owner-v1';
 export const TRIP_LIMIT = 15;
+
+let owner: string | null | undefined;
+
+function currentOwner(): string | null {
+  if (owner === undefined) {
+    try {
+      owner = localStorage.getItem(OWNER_KEY);
+    } catch {
+      owner = null;
+    }
+  }
+  return owner;
+}
+
+const currentKey = () => (currentOwner() ? `${CURRENT_KEY}:${currentOwner()}` : CURRENT_KEY);
+
+/**
+ * Switch whose trips this module reads and writes. Returns
+ *  - 'same' when nothing changed, which is most calls: the sign-in service
+ *    repeats itself on every tab focus;
+ *  - 'signed-in' when this was nobody's device until now. What is on screen was
+ *    planned by the person signing in, so it stays;
+ *  - 'left' when an account was signed in and no longer is. What is on screen
+ *    is theirs, and the caller must take it down.
+ *
+ * Signing out hides an account's trips rather than deleting them. Edits are not
+ * all on the server, so deleting would lose work; they are back at next sign-in.
+ */
+export function setTripOwner(uid: string | null): 'same' | 'signed-in' | 'left' {
+  const before = currentOwner();
+  if (uid === before) return 'same';
+  const carried = before === null ? loadCurrentTrip() : null;
+  if (carried) clearCurrentTrip();
+  owner = uid;
+  try {
+    if (uid) localStorage.setItem(OWNER_KEY, uid);
+    else localStorage.removeItem(OWNER_KEY);
+  } catch {
+    // Storage blocked — then there are no stored trips to keep apart either.
+  }
+  if (carried) saveCurrentTrip(carried);
+  return before === null ? 'signed-in' : 'left';
+}
+
+// Trips synced before ownership was recorded have a server id and no owner.
+// They belong to some account, so they stay hidden until mergeRemoteTrips finds
+// that id among the signed-in account's own trips and claims them.
+const isVisible = (t: StoredTrip) => (t.owner ? t.owner === currentOwner() : !t.remoteId);
 
 function isTrip(t: TripData | null | undefined): boolean {
   return Boolean(t && t.route?.coords?.length && Array.isArray(t.stops) && t.stops.length);
@@ -51,7 +109,7 @@ function isTrip(t: TripData | null | undefined): boolean {
 
 export function loadCurrentTrip(): TripData | null {
   try {
-    const raw = localStorage.getItem(CURRENT_KEY);
+    const raw = localStorage.getItem(currentKey());
     if (!raw) return null;
     const t = JSON.parse(raw) as TripData;
     return isTrip(t) ? t : null;
@@ -62,7 +120,7 @@ export function loadCurrentTrip(): TripData | null {
 
 export function saveCurrentTrip(trip: TripData): void {
   try {
-    localStorage.setItem(CURRENT_KEY, JSON.stringify(trip));
+    localStorage.setItem(currentKey(), JSON.stringify(trip));
   } catch {
     // Storage full or blocked — the app still works, just without offline restore.
   }
@@ -70,26 +128,30 @@ export function saveCurrentTrip(trip: TripData): void {
 
 export function clearCurrentTrip(): void {
   try {
-    localStorage.removeItem(CURRENT_KEY);
+    localStorage.removeItem(currentKey());
   } catch {
     // Nothing stored anyway if storage is blocked.
   }
 }
 
-export function listSavedTrips(): StoredTrip[] {
+/** Everything on the device, whoever it belongs to. */
+function readLibrary(): StoredTrip[] {
   try {
-    const raw = localStorage.getItem(LIBRARY_KEY);
-    if (!raw) return [];
-    const list = JSON.parse(raw) as StoredTrip[];
-    return Array.isArray(list) ? list.filter(isTrip).sort((a, b) => b.savedAt - a.savedAt) : [];
+    const list = JSON.parse(localStorage.getItem(LIBRARY_KEY) ?? '[]') as StoredTrip[];
+    return Array.isArray(list) ? list.filter(isTrip) : [];
   } catch {
     return [];
   }
 }
 
-function writeLibrary(list: StoredTrip[]): boolean {
+export function listSavedTrips(): StoredTrip[] {
+  return readLibrary().filter(isVisible).sort((a, b) => b.savedAt - a.savedAt);
+}
+
+/** Replace the visible trips, leaving other accounts' trips as they are. */
+function writeLibrary(list: StoredTrip[], hidden = readLibrary().filter((t) => !isVisible(t))): boolean {
   try {
-    localStorage.setItem(LIBRARY_KEY, JSON.stringify(list));
+    localStorage.setItem(LIBRARY_KEY, JSON.stringify([...list, ...hidden]));
     return true;
   } catch {
     return false;
@@ -101,14 +163,16 @@ function writeLibrary(list: StoredTrip[]): boolean {
 // error on failure, null on success.
 export function saveTripToLibrary(trip: TripData): string | null {
   const list = listSavedTrips();
+  // Saving while signed in also uploads the trip, which makes it the account's.
+  const mine = currentOwner() ? { owner: currentOwner()! } : {};
   const existing = list.findIndex((t) => t.routeLabel === trip.routeLabel);
   if (existing >= 0) {
-    list[existing] = { ...list[existing], ...trip, savedAt: Date.now() };
+    list[existing] = { ...list[existing], ...trip, ...mine, savedAt: Date.now() };
   } else {
     if (list.length >= TRIP_LIMIT) {
       return `You already have ${TRIP_LIMIT} saved trips — delete one to make room.`;
     }
-    list.unshift({ ...trip, id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, savedAt: Date.now() });
+    list.unshift({ ...trip, ...mine, id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, savedAt: Date.now() });
   }
   return writeLibrary(list) ? null : 'Saving failed — device storage looks full.';
 }
@@ -141,11 +205,17 @@ export function deleteSavedTrip(id: string): StoredTrip[] {
  * Merge trips pulled from the server into the local library. Trips are matched
  * on route label, which is what the local library already upserts by, and the
  * newer of the two wins. Returns the merged library.
+ *
+ * Call it only with the signed-in account's own trips: everything in `remote`
+ * is recorded as belonging to the current owner.
  */
 export function mergeRemoteTrips(remote: Array<StoredTrip | (TripData & { remoteId: string; savedAt: number })>): StoredTrip[] {
-  const local = listSavedTrips();
+  const mine = currentOwner() ? { owner: currentOwner()! } : {};
+  const ids = new Set(remote.map((r) => r.remoteId));
+  const claimed = (t: StoredTrip) => isVisible(t) || (!t.owner && ids.has(t.remoteId));
+  const all = readLibrary();
   const byLabel = new Map<string, StoredTrip>();
-  for (const t of local) byLabel.set(t.routeLabel, t);
+  for (const t of all.filter(claimed)) byLabel.set(t.routeLabel, t);
 
   for (const r of remote) {
     if (!isTrip(r)) continue;
@@ -153,6 +223,7 @@ export function mergeRemoteTrips(remote: Array<StoredTrip | (TripData & { remote
     if (!existing) {
       byLabel.set(r.routeLabel, {
         ...(r as TripData),
+        ...mine,
         id: `${r.savedAt}-${Math.random().toString(36).slice(2, 8)}`,
         savedAt: r.savedAt,
         remoteId: r.remoteId,
@@ -160,15 +231,15 @@ export function mergeRemoteTrips(remote: Array<StoredTrip | (TripData & { remote
     } else if (r.savedAt > existing.savedAt) {
       // Server copy is newer: take its content but keep the local id so any
       // open trip pointing at it stays pointing at it.
-      byLabel.set(r.routeLabel, { ...existing, ...(r as TripData), savedAt: r.savedAt, remoteId: r.remoteId });
+      byLabel.set(r.routeLabel, { ...existing, ...(r as TripData), ...mine, savedAt: r.savedAt, remoteId: r.remoteId });
     } else {
       // Local copy is newer or equal — just remember where it lives remotely.
-      byLabel.set(r.routeLabel, { ...existing, remoteId: r.remoteId ?? existing.remoteId });
+      byLabel.set(r.routeLabel, { ...existing, ...mine, remoteId: r.remoteId ?? existing.remoteId });
     }
   }
 
   const merged = [...byLabel.values()].sort((a, b) => b.savedAt - a.savedAt).slice(0, TRIP_LIMIT);
-  writeLibrary(merged);
+  writeLibrary(merged, all.filter((t) => !claimed(t)));
   return merged;
 }
 
@@ -177,6 +248,7 @@ export function setRemoteId(id: string, remoteId: string): void {
   const list = listSavedTrips();
   const i = list.findIndex((t) => t.id === id);
   if (i < 0) return;
-  list[i] = { ...list[i], remoteId };
+  // On the server means in an account, so it stops being the device's trip.
+  list[i] = { ...list[i], remoteId, ...(currentOwner() ? { owner: currentOwner()! } : {}) };
   writeLibrary(list);
 }

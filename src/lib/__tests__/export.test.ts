@@ -3,6 +3,7 @@ import {
   googleMapsMultiStopUrl,
   appleMapsMultiStopUrl,
   buildSharePayload,
+  parseShareHash,
   planAsVias,
   shareTripUrl,
 } from '../export';
@@ -112,5 +113,47 @@ describe('planAsVias', () => {
     const vias = planAsVias([stop('b', 1, 1, 80), stop('a', 2, 2, 20)]);
     expect(vias[0]).toEqual({ lat: 2, lng: 2 });
     expect(vias[1]).toEqual({ lat: 1, lng: 1 });
+  });
+});
+
+describe('parseShareHash', () => {
+  const link = (payload: unknown) => `#trip=${btoa(encodeURIComponent(JSON.stringify(payload)))}`;
+  const place = { n: 'Diner', a: 30, o: -97, c: 'food', k: 'restaurant', v: 60, d: 'Good pie', pk: 'free' };
+
+  it('reads back what buildSharePayload wrote', () => {
+    const url = shareTripUrl({
+      fromText: 'Austin, TX',
+      toText: 'Marfa, TX',
+      viaTexts: ['Junction, TX'],
+      plan: parseShareHash(link({ f: 'a', t: 'b', p: [place] }))!.plan,
+      base: 'https://pithop.com/',
+    });
+    const back = parseShareHash(new URL(url).hash)!;
+    expect(back).toMatchObject({ fromText: 'Austin, TX', toText: 'Marfa, TX', viaTexts: ['Junction, TX'] });
+    expect(back.plan[0]).toMatchObject({
+      name: 'Diner', lat: 30, lng: -97, category: 'food', kind: 'restaurant', visitMin: 60, description: 'Good pie', parking: 'free',
+    });
+  });
+
+  it('gives React nothing it cannot draw, whatever a link holds', () => {
+    // An object where text belongs is what used to crash the page.
+    const hostile = { n: { x: 1 }, a: 1, o: 2, c: '__proto__', k: { x: 1 }, v: 'soon', d: { x: 1 }, pk: { x: 1 } };
+    const { plan } = parseShareHash(link({ f: 'a', t: 'b', p: [hostile] }))!;
+    expect(plan[0]).toMatchObject({ name: 'Stop', category: 'fun', kind: 'community', visitMin: 30 });
+    expect(plan[0].description).toBeUndefined();
+    expect(plan[0].parking).toBeUndefined();
+  });
+
+  it('drops stops that are nowhere, and caps how many there can be', () => {
+    const bad = [null, 'x', {}, { a: '1', o: 2 }, { a: 91, o: 0 }, { a: 0, o: 181 }, { a: null, o: 0 }];
+    expect(parseShareHash(link({ f: 'a', t: 'b', p: bad }))!.plan).toEqual([]);
+    expect(parseShareHash(link({ f: 'a', t: 'b', p: Array(100).fill(place) }))!.plan).toHaveLength(40);
+    expect(parseShareHash(link({ f: 'a', t: 'b', p: [], w: Array(50).fill('x') }))!.viaTexts).toHaveLength(8);
+  });
+
+  it('returns null for anything that is not a trip', () => {
+    for (const h of ['', '#trip=', '#trip=%%%', '#other=1', link(null), link([]), link('x'), link({ f: 1, t: 2, p: [] }), link({ f: 'a', t: 'b' })]) {
+      expect(parseShareHash(h), h).toBeNull();
+    }
   });
 });
