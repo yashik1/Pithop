@@ -1616,6 +1616,15 @@ body {
 
 /* ---------- Map: endpoints, popups, Leaflet chrome ---------- */
 
+/* Leaflet asks the browser to keep each SVG layer ready to move at any moment.
+   The route is drawn on one that is four times the map's area, and holding it
+   ready used up the memory Chrome sets aside for drawing: on a wide screen the
+   side panel, and patches of the map, were left blank after a long search.
+   Chrome still lifts the layer out on its own while a zoom is animating it. */
+.leaflet-overlay-pane svg.leaflet-zoom-animated {
+  will-change: auto;
+}
+
 .endpoint {
   font-size: 25px;
   background: none;
