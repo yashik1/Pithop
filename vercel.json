@@ -1,7 +1,7 @@
 {
   "functions": {
     "api/assistant.ts": { "maxDuration": 30 },
-    "api/maps.ts": { "maxDuration": 30 }
+    "api/maps.ts": { "maxDuration": 60 }
   },
   "headers": [
     {

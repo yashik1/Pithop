@@ -11,11 +11,11 @@
 import { allow, clientIp, fromOurPage, latLng, readBody } from './_guard.js';
 
 const BASE = 'https://api.geoapify.com';
-const TIMEOUT_MS = 8000;
-/** When to stop starting new searches; vercel.json ends the function at 30 s. */
-const BUDGET_MS = 20_000;
+const TIMEOUT_MS = 10_000;
+// One circle over a city takes Geoapify five to ten seconds, and more when it
+// is busy. vercel.json gives the function 60 s, enough to try a second tier.
+const PLACES_TIMEOUT_MS = 25_000;
 const MAX_CIRCLES = 48;
-const CONCURRENCY = 8;
 /** Keeps a response under Vercel's 4.5 MB ceiling on dense city corridors. */
 const MAX_PLACES = 7500;
 
@@ -58,11 +58,11 @@ class Upstream extends Error {
   }
 }
 
-async function call(path: string, params: Record<string, string>): Promise<any[]> {
+async function call(path: string, params: Record<string, string>, timeoutMs = TIMEOUT_MS): Promise<any[]> {
   const q = new URLSearchParams({ ...params, apiKey: mapsKey() });
   let res: Response;
   try {
-    res = await fetch(`${BASE}${path}?${q}`, { headers: REFERER, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    res = await fetch(`${BASE}${path}?${q}`, { headers: REFERER, signal: AbortSignal.timeout(timeoutMs) });
   } catch {
     // Never rethrow the original: its message can contain the URL, key and all.
     throw new Upstream(504);
@@ -125,36 +125,20 @@ type Point = { lat: number; lng: number };
 const circle = (p: Point, radiusM: number) => `circle:${p.lng.toFixed(4)},${p.lat.toFixed(4)},${radiusM}`;
 
 async function roadside(points: Point[]) {
-  const deadline = Date.now() + BUDGET_MS;
-  const at = (p: Point, categories: string) =>
-    call('/v2/places', { categories, filter: circle(p, 16_000), limit: '200' });
-
-  // Settle on a tier with the first circle, then fan out with it.
-  let tier = '';
-  let first: any[] = [];
-  for (const t of ROADSIDE_TIERS) {
-    try {
-      first = await at(points[0], t);
-      tier = t;
-      break;
-    } catch (e) {
-      // Only a rejected category list is worth retrying with a shorter one.
-      if (!(e instanceof Upstream) || e.status !== 400) throw e;
-    }
+  let found: any[][] = [];
+  for (const categories of ROADSIDE_TIERS) {
+    // All at once: one after another, a long trip would take minutes.
+    const results = await Promise.allSettled(
+      points.map((p) => call('/v2/places', { categories, filter: circle(p, 16_000), limit: '200' }, PLACES_TIMEOUT_MS)),
+    );
+    // One failed circle leaves a gap in coverage; it must not lose the rest.
+    found = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+    if (found.length) break;
+    // Only a rejected category list is worth retrying, with a shorter one.
+    const { reason } = results[0] as PromiseRejectedResult;
+    if (!(reason instanceof Upstream) || reason.status !== 400) throw reason;
   }
-  if (!tier) throw new Upstream(502);
-
-  const found: any[][] = [first];
-  let next = 1;
-  await Promise.all(
-    Array.from({ length: CONCURRENCY }, async () => {
-      while (next < points.length && Date.now() < deadline) {
-        const i = next++;
-        // One failed circle leaves a gap in coverage; it must not lose the rest.
-        found[i] = await at(points[i], tier).catch(() => []);
-      }
-    }),
-  );
+  if (!found.length) throw new Upstream(502);
 
   const seen = new Map<string, ReturnType<typeof slimPlace>>();
   for (const f of found.flat()) {
