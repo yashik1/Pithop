@@ -1,14 +1,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-// hasGeoapify()/geoapifyTileLayer() read an import.meta.env value at module
-// load, so the provider module is imported fresh per test with the Geoapify
-// module mocked to the state under test.
+// Whether there is a key is settled at build time, so the provider module is
+// imported fresh per test with the Geoapify module mocked to the state under
+// test.
 async function providersWithKey(hasKey: boolean) {
   vi.resetModules();
   vi.doMock('../../api/geoapify', () => ({
     hasGeoapify: () => hasKey,
     geoapifyTileLayer: () => ({
-      url: 'https://maps.geoapify.com/v1/tile/osm-bright/{z}/{x}/{y}{r}.png?apiKey=test',
+      url: '/api/tile?z={z}&x={x}&y={y}&r={r}',
       attribution: 'Powered by Geoapify | &copy; OpenStreetMap contributors',
     }),
   }));
@@ -41,7 +41,7 @@ describe('tileProviders', () => {
 
   it('leads with the paid provider when a key is configured', async () => {
     const list = await providersWithKey(true);
-    expect(list[0].url).toMatch(/geoapify/);
+    expect(list[0].url).toMatch(/^\/api\/tile/);
     // Keyless backups must still sit behind it, on separate infrastructure.
     expect(list.slice(1).some((p) => /tile\.openstreetmap\.org/.test(p.url))).toBe(true);
     expect(list.slice(1).some((p) => /tile\.openstreetmap\.de/.test(p.url))).toBe(true);
@@ -53,10 +53,16 @@ describe('tileProviders', () => {
     }
   });
 
+  it('names no key in any tile address', async () => {
+    const { geoapifyTileLayer } = await vi.importActual<typeof import('../../api/geoapify')>('../../api/geoapify');
+    expect(geoapifyTileLayer().url).toBe('/api/tile?z={z}&x={x}&y={y}&r={r}');
+  });
+
   it('serves every provider over https and credits OpenStreetMap', async () => {
     for (const hasKey of [true, false]) {
       for (const p of await providersWithKey(hasKey)) {
-        expect(p.url.startsWith('https://'), p.url).toBe(true);
+        // Our own origin counts: it is only ever served over https.
+        expect(p.url, p.url).toMatch(/^(https:\/\/|\/api\/)/);
         expect(p.attribution).toMatch(/OpenStreetMap/);
       }
     }

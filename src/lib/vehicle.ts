@@ -1,5 +1,5 @@
 // Vehicle profile for routing. With a Geoapify key each maps to a real routing
-// mode (trucks avoid low bridges/weight limits, bikes use cycle paths, times
+// mode, listed in api/maps.ts (trucks avoid low bridges/weight limits, bikes use cycle paths, times
 // differ). The free OSRM demo only routes cars, so non-car options require
 // Geoapify — the UI disables them otherwise.
 
@@ -8,13 +8,12 @@ export type Vehicle = 'car' | 'truck' | 'motorcycle' | 'bike';
 export const VEHICLES: Array<{
   id: Vehicle;
   icon: string;
-  geoapify: string; // Geoapify routing `mode`
   offRouteKmh: number; // speed used to estimate detour minutes off the route
 }> = [
-  { id: 'car', icon: '🚗', geoapify: 'drive', offRouteKmh: 40 },
-  { id: 'truck', icon: '🚚', geoapify: 'truck', offRouteKmh: 32 },
-  { id: 'motorcycle', icon: '🏍️', geoapify: 'motorcycle', offRouteKmh: 45 },
-  { id: 'bike', icon: '🚲', geoapify: 'bicycle', offRouteKmh: 14 },
+  { id: 'car', icon: '🚗', offRouteKmh: 40 },
+  { id: 'truck', icon: '🚚', offRouteKmh: 32 },
+  { id: 'motorcycle', icon: '🏍️', offRouteKmh: 45 },
+  { id: 'bike', icon: '🚲', offRouteKmh: 14 },
 ];
 
 export const VEHICLE_MAP: Record<Vehicle, (typeof VEHICLES)[number]> = Object.fromEntries(

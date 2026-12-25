@@ -7,7 +7,7 @@
 // Without the Redis env vars the handler answers 503 and the client hides
 // the whole feature, so forks and local dev keep working.
 
-import { Redis } from '@upstash/redis';
+import { allow, cleanText, clientIp, fromOurPage, getRedis, latLng, readBody } from './_guard.js';
 
 const STOPS_KEY = 'community:stops';
 const REPORTS_KEY = 'community:reports';
@@ -15,8 +15,11 @@ const HIDE_AT_REPORTS = 3;
 const MAX_POINTS = 60;
 const RADIUS_KM = 12;
 const MAX_RESULTS = 500;
-const DAILY_SUBMISSIONS_PER_IP = 10;
+const DAILY_SUBMISSIONS = 10;
 const DAILY_REPORTS = 20;
+const SEARCHES_PER_MINUTE = 60;
+/** Attempts to post, per address: checked before anything is looked up. */
+const POSTS_PER_HOUR = 60;
 const CATEGORIES = ['fun', 'views', 'nature', 'history', 'museums', 'food', 'rest'];
 const VISIT_OPTIONS = [15, 30, 60, 120];
 const PARKING_OPTIONS = ['free', 'paid', 'none'];
@@ -35,52 +38,41 @@ interface CommunityRecord {
   uid?: string;
 }
 
-function getRedis(): Redis | null {
-  const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN;
-  if (!url || !token) return null;
-  return new Redis({ url, token });
-}
-
-// First name + initial from the verified identity, for public attribution.
+// "Jane D.", from the name on the account, for public attribution. Without a
+// full name it is just 'Traveller', and never anything taken from the email
+// address: everybody on that road can read this.
 function attribution(user: any): string {
-  const full: string = (user?.user_metadata?.full_name ?? user?.user_metadata?.name ?? '').trim();
-  if (full) {
-    const parts = full.split(/\s+/);
-    return parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1][0].toUpperCase()}.` : parts[0];
-  }
-  const local = String(user?.email ?? '').split('@')[0];
-  return local ? local.charAt(0).toUpperCase() + local.slice(1) : 'Traveller';
+  const parts = cleanText(user?.user_metadata?.full_name ?? user?.user_metadata?.name, 80).split(' ');
+  const initial = [...(parts.length > 1 ? parts[parts.length - 1] : '')][0];
+  return initial ? `${cleanText(parts[0], 30)} ${initial.toUpperCase()}.` : 'Traveller';
 }
 
-const AUTH_ENABLED = Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY);
+// The same project the app signs in to. The browser's copies of these are read
+// as a fallback, because "sign-in required" must not quietly turn into "open to
+// anybody" when only one pair is set.
+const SUPABASE_URL = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\s+/g, '');
+const SUPABASE_KEY = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '').replace(/\s+/g, '');
+const AUTH_ENABLED = Boolean(SUPABASE_URL && SUPABASE_KEY);
 
 // Verify a Supabase access token by asking Supabase who it belongs to. Returns
 // null on any failure. No server SDK needed — one authenticated GET.
-async function verifyUser(authHeader: string | undefined): Promise<{ uid: string; by: string } | null> {
-  const token = /^Bearer (.+)$/.exec(authHeader ?? '')?.[1];
-  if (!token) return null;
+async function verifyUser(authHeader: unknown): Promise<{ uid: string; by: string } | null> {
+  const token = /^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/.exec(String(authHeader ?? ''))?.[1];
+  if (!token || token.length > 8000) return null;
   try {
-    const res = await fetch(`${process.env.SUPABASE_URL}/auth/v1/user`, {
-      headers: { Authorization: `Bearer ${token}`, apikey: process.env.SUPABASE_ANON_KEY as string },
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+      headers: { Authorization: `Bearer ${token}`, apikey: SUPABASE_KEY },
+      signal: AbortSignal.timeout(6000),
     });
     if (!res.ok) return null;
     const user = await res.json();
-    if (!user?.id) return null;
-    return { uid: String(user.id), by: attribution(user) };
+    // Anonymous sign-ins cost nothing to make, so they are no account at all
+    // for the limits below. They are off; this is for the day they are not.
+    if (typeof user?.id !== 'string' || !user.id || user.is_anonymous) return null;
+    return { uid: user.id, by: attribution(user) };
   } catch {
     return null;
   }
-}
-
-// Client IP for best-effort anonymous rate limiting. The platform-set
-// x-real-ip wins; otherwise the LAST x-forwarded-for entry — proxies append
-// the real client address, while a spoofing client can only prepend fakes.
-function clientIp(req: any): string {
-  const real = String(req.headers?.['x-real-ip'] ?? '').trim();
-  if (real) return real;
-  const fwd = String(req.headers?.['x-forwarded-for'] ?? '');
-  return fwd.split(',').pop()?.trim() || 'unknown';
 }
 
 function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
@@ -101,7 +93,26 @@ function parseRecord(val: unknown): CommunityRecord | null {
   }
 }
 
+/** A stop as everybody may see it: without the contributor's account id. */
+function publicStop(id: string, rec: CommunityRecord): Omit<CommunityRecord, 'uid'> & { id: string } {
+  const { uid: _uid, ...pub } = rec;
+  // Older records were credited with the start of the contributor's email
+  // address when the account had no name. Only "Jane D." is ever shown.
+  return { id, ...pub, by: pub.by && (/^\S+ \S+\.$/.test(pub.by) ? pub.by : 'Traveller') };
+}
+
 export default async function handler(req: any, res: any) {
+  try {
+    await handle(req, res);
+  } catch {
+    // The store being down is the one thing expected to land here. Its own
+    // message names the database, which is nobody else's business.
+    console.error('community store unavailable');
+    res.status(502).json({ error: 'Traveller places are unavailable right now — please try again later' });
+  }
+}
+
+async function handle(req: any, res: any) {
   const redis = getRedis();
   if (!redis) {
     res.status(503).json({ error: 'community database not configured' });
@@ -116,43 +127,56 @@ export default async function handler(req: any, res: any) {
       return;
     }
     const points = pointsRaw
+      .slice(0, 4000)
       .split('|')
       .slice(0, MAX_POINTS)
       .map((s: string) => s.split(',').map(Number))
-      .filter(([lat, lng]: number[]) => Number.isFinite(lat) && Number.isFinite(lng));
+      .filter(([lat, lng]: number[]) => latLng({ lat, lng }));
     if (!points.length) {
       res.status(400).json({ error: 'points must be lat,lng pairs separated by |' });
       return;
     }
-    try {
-      const [stops, reports] = await Promise.all([
-        redis.hgetall<Record<string, unknown>>(STOPS_KEY),
-        redis.hgetall<Record<string, number>>(REPORTS_KEY),
-      ]);
-      const out: Array<Omit<CommunityRecord, 'uid'> & { id: string }> = [];
-      for (const [id, val] of Object.entries(stops ?? {})) {
-        if (Number(reports?.[id] ?? 0) >= HIDE_AT_REPORTS) continue;
-        const rec = parseRecord(val);
-        if (!rec) continue;
-        if (points.some(([lat, lng]: number[]) => haversineKm(lat, lng, rec.lat, rec.lng) <= RADIUS_KM)) {
-          const { uid: _uid, ...pub } = rec; // never expose the contributor's uid
-          out.push({ id, ...pub });
-          if (out.length >= MAX_RESULTS) break;
-        }
-      }
-      res.status(200).json({ stops: out });
-    } catch (e) {
-      res.status(502).json({ error: e instanceof Error ? e.message : String(e) });
+    // Each search reads the whole collection.
+    if (!(await allow({ name: 'cs-get', who: clientIp(req), limit: SEARCHES_PER_MINUTE, windowS: 60 }))) {
+      res.status(429).json({ error: 'Too many searches — try again in a minute' });
+      return;
     }
+    const [stops, reports] = await Promise.all([
+      redis.hgetall<Record<string, unknown>>(STOPS_KEY),
+      redis.hgetall<Record<string, number>>(REPORTS_KEY),
+    ]);
+    const out: Array<Omit<CommunityRecord, 'uid'> & { id: string }> = [];
+    for (const [id, val] of Object.entries(stops ?? {})) {
+      if (Number(reports?.[id] ?? 0) >= HIDE_AT_REPORTS) continue;
+      const rec = parseRecord(val);
+      if (!rec) continue;
+      if (points.some(([lat, lng]: number[]) => haversineKm(lat, lng, rec.lat, rec.lng) <= RADIUS_KM)) {
+        out.push(publicStop(id, rec));
+        if (out.length >= MAX_RESULTS) break;
+      }
+    }
+    res.status(200).json({ stops: out });
     return;
   }
 
   if (req.method === 'POST') {
-    const body = req.body ?? {};
+    if (!fromOurPage(req)) {
+      res.status(403).json({ error: 'forbidden' });
+      return;
+    }
+    if (!(await allow({ name: 'cs-post', who: clientIp(req), limit: POSTS_PER_HOUR, windowS: 3600 }))) {
+      res.status(429).json({ error: 'Too many requests — try again in an hour' });
+      return;
+    }
+    const body = readBody(req, 8000);
+    if (!body) {
+      res.status(400).json({ error: 'body must be a JSON object' });
+      return;
+    }
 
     if (body.action === 'report') {
       const id = String(body.id ?? '');
-      if (!/^cs_[a-z0-9]+$/.test(id)) {
+      if (!/^cs_[a-z0-9]{1,40}$/.test(id)) {
         res.status(400).json({ error: 'bad id' });
         return;
       }
@@ -176,10 +200,7 @@ export default async function handler(req: any, res: any) {
         res.status(404).json({ error: 'unknown place' });
         return;
       }
-      const rlKey = `community:rlr:${reporter}`;
-      const rl = await redis.incr(rlKey);
-      if (rl === 1) await redis.expire(rlKey, 86400);
-      if (rl > DAILY_REPORTS) {
+      if (!(await allow({ name: 'cs-report', who: reporter, limit: DAILY_REPORTS, windowS: 86_400 }))) {
         res.status(429).json({ error: 'Daily report limit reached — try again tomorrow' });
         return;
       }
@@ -194,16 +215,11 @@ export default async function handler(req: any, res: any) {
       res.status(400).json({ error: 'action must be submit or report' });
       return;
     }
-    const name = String(body.name ?? '')
-      .trim()
-      .slice(0, 60);
-    const note = String(body.note ?? '')
-      .trim()
-      .slice(0, 200);
-    const category = String(body.category ?? '');
-    const visitMin = Number(body.visitMin);
-    const lat = Number(body.lat);
-    const lng = Number(body.lng);
+    const name = cleanText(body.name, 60);
+    const note = cleanText(body.note, 200);
+    const category = body.category as string;
+    const visitMin = body.visitMin as number;
+    const at = latLng(body);
     if (!name) {
       res.status(400).json({ error: 'name is required' });
       return;
@@ -216,11 +232,11 @@ export default async function handler(req: any, res: any) {
       res.status(400).json({ error: 'visitMin must be one of 15, 30, 60, 120' });
       return;
     }
-    if (!(lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180)) {
+    if (!at) {
       res.status(400).json({ error: 'coordinates out of range' });
       return;
     }
-    const parking = PARKING_OPTIONS.includes(body.parking) ? body.parking : undefined;
+    const parking = PARKING_OPTIONS.find((p) => p === body.parking);
 
     // When auth is configured, adding requires a valid signed-in account.
     let account: { uid: string; by: string } | null = null;
@@ -233,31 +249,26 @@ export default async function handler(req: any, res: any) {
     }
 
     // Rate-limit per account when signed in, else per IP.
-    const rlKey = `community:rl:${account ? `u:${account.uid}` : clientIp(req)}`;
-    const n = await redis.incr(rlKey);
-    if (n === 1) await redis.expire(rlKey, 86400);
-    if (n > DAILY_SUBMISSIONS_PER_IP) {
+    const who = account ? `u:${account.uid}` : `ip:${clientIp(req)}`;
+    if (!(await allow({ name: 'cs-add', who, limit: DAILY_SUBMISSIONS, windowS: 86_400 }))) {
       res.status(429).json({ error: 'Daily sharing limit reached — try again tomorrow' });
       return;
     }
 
-    const id = `cs_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+    const id = `cs_${crypto.randomUUID().replace(/-/g, '')}`;
     const record: CommunityRecord = {
       name,
       note,
       category,
       visitMin,
       parking,
-      lat,
-      lng,
+      ...at,
       createdAt: Date.now(),
       by: account?.by,
       uid: account?.uid,
     };
     await redis.hset(STOPS_KEY, { [id]: JSON.stringify(record) });
-    // Never leak uid to clients.
-    const { uid: _uid, ...publicRecord } = record;
-    res.status(200).json({ stop: { id, ...publicRecord } });
+    res.status(200).json({ stop: publicStop(id, record) });
     return;
   }
 

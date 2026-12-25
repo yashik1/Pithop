@@ -47,7 +47,7 @@ describe('img-src', () => {
 
   it('still allows the map tile providers', () => {
     expect(allows('img-src', 'https://tile.openstreetmap.org/5/1/1.png')).toBe(true);
-    expect(allows('img-src', 'https://maps.geoapify.com/v1/tile/osm-bright/5/1/1.png')).toBe(true);
+    expect(sources('img-src')).toContain("'self'"); // /api/tile
   });
 
   // The wildcard above is scoped to one organisation's domain; this is what
@@ -92,6 +92,18 @@ describe('the assistant goes through our own server', () => {
 
   it('still allows same-origin requests, which is how /api/assistant is reached', () => {
     expect(sources('connect-src')).toContain("'self'");
+  });
+});
+
+describe('Geoapify goes through our own server', () => {
+  // Its key was once compiled into the page, where anybody could copy it. A
+  // page that cannot reach Geoapify has no use for a key, so nobody will be
+  // tempted to put one back.
+  it('does not let the page reach Geoapify itself', () => {
+    for (const directive of ['connect-src', 'img-src']) {
+      expect(allows(directive, 'https://api.geoapify.com/v2/places')).toBe(false);
+      expect(allows(directive, 'https://maps.geoapify.com/v1/tile/osm-bright/5/1/1.png')).toBe(false);
+    }
   });
 });
 

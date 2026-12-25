@@ -15,8 +15,8 @@
 // passes it. That is what makes the cache worth having — unlike user data,
 // this is shared by construction.
 
-import { Redis } from '@upstash/redis';
-import { cellCentre, parseMetSeries, type WxHour } from '../src/lib/weather.js';
+import { CELL_DEG, cellCentre, parseMetSeries, type WxHour } from '../src/lib/weather.js';
+import { allow, clientIp, fromOurPage, getRedis, readBody } from './_guard.js';
 
 const MET_URL = 'https://api.met.no/weatherapi/locationforecast/2.0/complete';
 const MAX_CELLS = 24;
@@ -36,24 +36,17 @@ interface Cached {
   hours: WxHour[];
 }
 
-function getRedis(): Redis | null {
-  const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN;
-  if (!url || !token) return null;
-  return new Redis({ url, token });
-}
-
-function clientIp(req: any): string {
-  const real = String(req.headers?.['x-real-ip'] ?? '').trim();
-  if (real) return real;
-  const fwd = String(req.headers?.['x-forwarded-for'] ?? '');
-  return fwd.split(',').pop()?.trim() || 'unknown';
+/** A cell that exists: whole numbers, within the globe. */
+function isCell(k: unknown): k is string {
+  const m = typeof k === 'string' ? /^(-?\d{1,3}),(-?\d{1,3})$/.exec(k) : null;
+  return Boolean(m) && Math.abs(+m![1] + 0.5) * CELL_DEG < 90 && Math.abs(+m![2] + 0.5) * CELL_DEG < 180;
 }
 
 // Falls back to a per-instance Map when Redis is absent. Deliberately unlike
 // api/community.ts, which 503s without it: community data IS the database,
 // whereas weather is merely faster with one. A fork with no Redis still works.
 const memo = new Map<string, { at: number; ttl: number; value: Cached }>();
+const MEMO_MAX = 500;
 
 function cacheTtl(res: { headers: { get(name: string): string | null } }): number {
   const expires = res.headers.get('expires');
@@ -73,7 +66,10 @@ async function fetchCell(
   // MET ask for this, and a 304 costs them almost nothing.
   if (prev?.lm) headers['If-Modified-Since'] = prev.lm;
 
-  const res = await fetch(`${MET_URL}?lat=${lat.toFixed(4)}&lon=${lng.toFixed(4)}`, { headers });
+  const res = await fetch(`${MET_URL}?lat=${lat.toFixed(4)}&lon=${lng.toFixed(4)}`, {
+    headers,
+    signal: AbortSignal.timeout(8000),
+  });
   const ttl = cacheTtl(res);
   if (res.status === 304 && prev) return { value: prev, ttl };
   if (!res.ok) return null;
@@ -135,35 +131,33 @@ export default async function handler(req: any, res: any) {
     return;
   }
 
-  const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body ?? {});
-  const cells: string[] = Array.isArray(body.cells)
-    ? body.cells.filter((k: unknown) => typeof k === 'string' && /^-?\d+,-?\d+$/.test(k)).slice(0, MAX_CELLS)
-    : [];
+  if (!fromOurPage(req)) {
+    res.status(403).json({ error: 'forbidden' });
+    return;
+  }
+
+  const sent = readBody(req, 8000)?.cells;
+  const cells = Array.isArray(sent) ? [...new Set(sent.filter(isCell))].slice(0, MAX_CELLS) : [];
   if (cells.length === 0) {
     res.status(400).json({ error: 'no cells' });
     return;
   }
 
-  const redis = getRedis();
-
-  if (redis) {
-    // Counted in cells, not requests: this endpoint is read-heavy where
-    // community.ts is write-heavy, so the meaningful unit is work done.
-    const rlKey = `wx:rl:${clientIp(req)}`;
-    const used = await redis.incrby(rlKey, cells.length);
-    if (used === cells.length) await redis.expire(rlKey, 3600);
-    if (used > CELLS_PER_HOUR) {
-      res.status(429).json({ error: 'weather rate limit' });
-      return;
-    }
+  // Counted in cells, not requests: this endpoint is read-heavy where
+  // community.ts is write-heavy, so the meaningful unit is work done.
+  if (!(await allow({ name: 'wx', who: clientIp(req), limit: CELLS_PER_HOUR, windowS: 3600, cost: cells.length }))) {
+    res.status(429).json({ error: 'weather rate limit' });
+    return;
   }
 
+  const redis = getRedis();
   const keyOf = (k: string) => `wx:v1:${k}`;
   const now = Date.now();
   const known = new Map<string, Cached>();
 
   if (redis) {
-    const hits = await redis.mget<Array<Cached | null>>(...cells.map(keyOf));
+    // The cache only saves time, so losing it must not lose the forecast.
+    const hits = await redis.mget<Array<Cached | null>>(...cells.map(keyOf)).catch(() => []);
     cells.forEach((k, i) => {
       if (hits[i]) known.set(k, hits[i] as Cached);
     });
@@ -195,8 +189,11 @@ export default async function handler(req: any, res: any) {
     known.set(k, got.value);
     // TTL follows MET's own Expires header, clamped — they ask callers not to
     // poll faster than their model updates.
-    if (redis) await redis.set(keyOf(k), got.value, { ex: got.ttl });
-    else memo.set(k, { at: now, ttl: got.ttl, value: got.value });
+    if (redis) await redis.set(keyOf(k), got.value, { ex: got.ttl }).catch(() => null);
+    else {
+      if (memo.size >= MEMO_MAX) memo.clear();
+      memo.set(k, { at: now, ttl: got.ttl, value: got.value });
+    }
   }
 
   const out: Record<string, WxHour[]> = {};
