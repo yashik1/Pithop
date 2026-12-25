@@ -12,9 +12,9 @@ import { allow, clientIp, fromOurPage, latLng, readBody } from './_guard.js';
 
 const BASE = 'https://api.geoapify.com';
 const TIMEOUT_MS = 10_000;
-// One circle over a city takes Geoapify five to ten seconds, and more when it
-// is busy. vercel.json gives the function 60 s, enough to try a second tier.
-const PLACES_TIMEOUT_MS = 25_000;
+// One circle over a city takes Geoapify five to ten seconds, and twenty when it
+// is busy. vercel.json gives the function 60 s; a rejected tier comes back fast.
+const PLACES_TIMEOUT_MS = 45_000;
 const MAX_CIRCLES = 48;
 /** Keeps a response under Vercel's 4.5 MB ceiling on dense city corridors. */
 const MAX_PLACES = 7500;
